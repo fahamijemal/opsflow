@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: opsflow
+      POSTGRES_PASSWORD: opsflow
+      POSTGRES_DB: opsflow
+    ports:
+      - "5433:5432"
+    volumes:
+      - opsflow_pg:/var/lib/postgresql/data
+
+volumes:
+  opsflow_pg:
