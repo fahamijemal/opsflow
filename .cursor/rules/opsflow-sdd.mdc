@@ -1,0 +1,16 @@
+---
+description: OpsFlow Spec-Driven Development rules — always follow specs and module boundaries
+alwaysApply: true
+---
+
+# OpsFlow SDD
+
+- Treat `specs/00-product/srs.md` (v1.0) and module READMEs as source of truth. Do not implement behavior missing from an approved spec.
+- Before coding a feature, read the module README, feature spec, tasks file, and applicable `specs/00-product/` contracts.
+- Respect module ownership: Property, Customer, Document, Workflow, BI, Collaboration, Executive, Access (Module 8).
+- Module 8 (User & Access) owns RBAC — check `permission-matrix.json`; no hardcoded role logic in other modules.
+- BI and Executive are primarily read/aggregate consumers unless a write contract is specified.
+- Polymorphic links use the shared `linkedEntityType` union in `packages/types/` (see architecture spec).
+- Prefer NestJS modules + Next.js App Router aligned with the architecture spec.
+- After implementation, check work against the module's acceptance criteria.
+- If requirements are ambiguous, update or ask for a spec change — do not guess product behavior.
