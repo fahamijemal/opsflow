@@ -1,0 +1,60 @@
+{
+  "version": "1.0.0",
+  "roles": {
+    "admin": [
+      "users:read",
+      "users:write",
+      "roles:read",
+      "audit:read",
+      "files:read",
+      "files:write",
+      "documents:read",
+      "documents:write",
+      "properties:read",
+      "properties:write",
+      "properties:delete",
+      "properties:maintenance:write",
+      "clients:read",
+      "clients:write",
+      "clients:contact:write",
+      "notifications:read",
+      "workflows:read",
+      "workflows:templates:write",
+      "workflows:instances:write",
+      "comments:read",
+      "comments:write"
+    ],
+    "manager": [
+      "users:read",
+      "roles:read",
+      "audit:read",
+      "files:read",
+      "files:write",
+      "documents:read",
+      "documents:write",
+      "properties:read",
+      "properties:write",
+      "properties:maintenance:write",
+      "clients:read",
+      "clients:write",
+      "clients:contact:write",
+      "notifications:read",
+      "workflows:read",
+      "workflows:instances:write",
+      "comments:read",
+      "comments:write"
+    ],
+    "staff": [
+      "files:read",
+      "documents:read",
+      "properties:read",
+      "properties:maintenance:write",
+      "clients:read",
+      "clients:contact:write",
+      "notifications:read",
+      "workflows:read",
+      "comments:read",
+      "comments:write"
+    ]
+  }
+}
