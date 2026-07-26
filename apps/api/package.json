@@ -1,0 +1,46 @@
+{
+  "name": "@opsflow/api",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "NODE_OPTIONS='--env-file=.env' nest start --watch",
+    "build": "nest build",
+    "start": "node --env-file=.env dist/main.js",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test src/documents/documents.service.spec.ts src/foundation/auth/permissions.guard.spec.ts src/foundation/auth/permissions.service.spec.ts src/users/users.service.spec.ts src/properties/properties.service.spec.ts src/clients/clients.service.spec.ts src/notifications/notifications.service.spec.ts src/workflows/workflows.service.spec.ts",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1107.0",
+    "@nestjs/common": "^11.1.3",
+    "@nestjs/core": "^11.1.3",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/passport": "^11.0.5",
+    "@nestjs/platform-express": "^11.1.3",
+    "@opsflow/config": "workspace:*",
+    "@opsflow/shared": "workspace:*",
+    "@prisma/client": "^6.10.1",
+    "argon2": "^0.45.1",
+    "multer": "^2.2.0",
+    "passport": "^0.7.0",
+    "passport-jwt": "^4.0.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.7",
+    "@nestjs/schematics": "^11.0.5",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.2.0",
+    "@types/node": "^22.15.30",
+    "@types/passport-jwt": "^4.0.1",
+    "prisma": "^6.10.1",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}
