@@ -1,0 +1,303 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Module 8 — User & Access ---
+
+model User {
+  id              String   @id @default(uuid()) @db.Uuid
+  email           String   @unique
+  passwordHash    String   @map("password_hash")
+  displayName     String   @map("display_name")
+  phone           String?
+  department      String?
+  role            String?
+  status          String   @default("active")
+  isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  auditEvents      AuditEvent[]
+  fileObjects      FileObject[]
+  documents        Document[]        @relation("DocumentUploader")
+  documentVersions DocumentVersion[] @relation("DocumentVersionUploader")
+  maintenanceAssignments MaintenanceRequest[] @relation("MaintenanceAssignee")
+  contactLogsCreated ContactLog[] @relation("ContactLogAuthor")
+  notifications     Notification[]
+  workflowTransitions WorkflowTransition[] @relation("WorkflowTransitionActor")
+  comments            Comment[] @relation("CommentAuthor")
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+// --- Shared infrastructure (audit + file storage) ---
+
+model AuditEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorUserId  String?  @map("actor_user_id") @db.Uuid
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String?  @map("resource_id")
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorUserId], references: [id])
+
+  @@index([createdAt(sort: Desc)])
+  @@index([action])
+  @@index([resourceType, resourceId])
+  @@map("audit_events")
+}
+
+model FileObject {
+  id               String    @id @default(uuid()) @db.Uuid
+  uploadedByUserId String    @map("uploaded_by_user_id") @db.Uuid
+  originalFilename String    @map("original_filename")
+  contentType      String    @map("content_type")
+  sizeBytes        BigInt    @map("size_bytes")
+  storageBackend   String    @map("storage_backend")
+  storageKey       String    @unique @map("storage_key")
+  checksumSha256   String?   @map("checksum_sha256")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  uploadedBy       User              @relation(fields: [uploadedByUserId], references: [id])
+  documents        Document[]
+  documentVersions DocumentVersion[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([deletedAt])
+  @@map("file_objects")
+}
+
+// --- Document Management ---
+
+model Document {
+  id               String   @id @default(uuid()) @db.Uuid
+  title            String
+  category         String
+  fileObjectId     String   @map("file_object_id") @db.Uuid
+  version          Int
+  linkedEntityType String?  @map("linked_entity_type")
+  linkedEntityId   String?  @map("linked_entity_id") @db.Uuid
+  uploadedBy       String   @map("uploaded_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  fileObject FileObject        @relation(fields: [fileObjectId], references: [id])
+  uploader   User              @relation("DocumentUploader", fields: [uploadedBy], references: [id])
+  versions   DocumentVersion[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([category])
+  @@index([linkedEntityType, linkedEntityId])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  documentId    String   @map("document_id") @db.Uuid
+  fileObjectId  String   @map("file_object_id") @db.Uuid
+  versionNumber Int      @map("version_number")
+  uploadedBy    String   @map("uploaded_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document   Document   @relation(fields: [documentId], references: [id])
+  fileObject FileObject @relation(fields: [fileObjectId], references: [id])
+  uploader   User       @relation("DocumentVersionUploader", fields: [uploadedBy], references: [id])
+
+  @@unique([documentId, versionNumber])
+  @@map("document_versions")
+}
+
+// --- Module 1 — Property Management ---
+
+model Property {
+  id                       String    @id @default(uuid()) @db.Uuid
+  name                     String
+  address                  String
+  type                     String
+  size                     Decimal   @db.Decimal(14, 2)
+  status                   String    @default("Available")
+  statusBeforeMaintenance  String?   @map("status_before_maintenance")
+  archivedAt               DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  maintenanceRequests MaintenanceRequest[]
+  occupancyRecords   OccupancyRecord[]
+
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+  @@index([archivedAt])
+  @@index([name])
+  @@map("properties")
+}
+
+model MaintenanceRequest {
+  id          String    @id @default(uuid()) @db.Uuid
+  propertyId  String    @map("property_id") @db.Uuid
+  description String
+  status      String    @default("Open")
+  priority    String    @default("Medium")
+  assignedTo  String?   @map("assigned_to") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId], references: [id])
+  assignee User?    @relation("MaintenanceAssignee", fields: [assignedTo], references: [id])
+
+  @@index([propertyId])
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+  @@map("maintenance_requests")
+}
+
+model OccupancyRecord {
+  id         String    @id @default(uuid()) @db.Uuid
+  propertyId String    @map("property_id") @db.Uuid
+  clientId   String    @map("client_id") @db.Uuid
+  startDate  DateTime  @map("start_date") @db.Date
+  endDate    DateTime? @map("end_date") @db.Date
+  notes      String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId], references: [id])
+  client   Client   @relation(fields: [clientId], references: [id])
+
+  @@index([propertyId, startDate(sort: Desc)])
+  @@index([clientId])
+  @@map("occupancy_records")
+}
+
+// --- Module 2 — Customer / Client Management ---
+
+model Client {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  type      String
+  email     String   @unique
+  phone     String?
+  status    String   @default("Lead")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  contactLogs       ContactLog[]
+  occupancyRecords OccupancyRecord[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([status])
+  @@index([name])
+  @@map("clients")
+}
+
+model ContactLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  clientId  String   @map("client_id") @db.Uuid
+  type      String
+  notes     String
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientId], references: [id])
+  author User   @relation("ContactLogAuthor", fields: [createdBy], references: [id])
+
+  @@index([clientId, createdAt(sort: Desc)])
+  @@map("contact_logs")
+}
+
+
+
+// --- Module 6 — Comments (Collaboration) ---
+
+model Comment {
+  id               String   @id @default(uuid()) @db.Uuid
+  linkedEntityType String   @map("linked_entity_type")
+  linkedEntityId   String   @map("linked_entity_id") @db.Uuid
+  authorId         String   @map("author_id") @db.Uuid
+  body             String
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  author User @relation("CommentAuthor", fields: [authorId], references: [id])
+
+  @@index([linkedEntityType, linkedEntityId, createdAt(sort: Asc)])
+  @@map("comments")
+}
+
+// --- Module 6 — Notifications (Collaboration) ---
+
+model Notification {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  type             String
+  message          String
+  isRead           Boolean  @default(false) @map("is_read")
+  linkedEntityType String?  @map("linked_entity_type")
+  linkedEntityId   String?  @map("linked_entity_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// --- Module 4 — Workflow Automation ---
+
+model WorkflowTemplate {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  stages    Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  instances WorkflowInstance[]
+
+  @@index([createdAt(sort: Desc)])
+  @@map("workflow_templates")
+}
+
+model WorkflowInstance {
+  id               String   @id @default(uuid()) @db.Uuid
+  templateId       String   @map("template_id") @db.Uuid
+  linkedEntityType String   @map("linked_entity_type")
+  linkedEntityId   String   @map("linked_entity_id") @db.Uuid
+  currentStage     String   @map("current_stage")
+  status           String   @default("InProgress")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  template    WorkflowTemplate     @relation(fields: [templateId], references: [id])
+  transitions WorkflowTransition[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([status])
+  @@index([linkedEntityType, linkedEntityId])
+  @@map("workflow_instances")
+}
+
+model WorkflowTransition {
+  id                 String   @id @default(uuid()) @db.Uuid
+  workflowInstanceId String   @map("workflow_instance_id") @db.Uuid
+  fromStage          String?  @map("from_stage")
+  toStage            String   @map("to_stage")
+  actorId            String   @map("actor_id") @db.Uuid
+  comment            String?
+  action             String   @default("advance")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  instance WorkflowInstance @relation(fields: [workflowInstanceId], references: [id])
+  actor    User             @relation("WorkflowTransitionActor", fields: [actorId], references: [id])
+
+  @@index([workflowInstanceId, createdAt(sort: Asc)])
+  @@map("workflow_transitions")
+}
