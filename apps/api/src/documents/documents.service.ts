@@ -11,7 +11,7 @@ import type {
   PaginatedMeta,
 } from '@opsflow/shared';
 import { API_PATHS, isDocumentLinkEntityType } from '@opsflow/shared';
-import type { Document, DocumentVersion } from '@prisma/client';
+import type { Document, DocumentVersion, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   FilesService,
@@ -154,24 +154,10 @@ export class DocumentsService {
       category?: string;
       linkedEntityType?: string;
       linkedEntityId?: string;
+      q?: string;
     },
   ): Promise<{ data: DocumentDto[]; meta: PaginatedMeta }> {
-    const category = filters.category?.trim();
-    const link = this.parseOptionalLink(
-      filters.linkedEntityType,
-      filters.linkedEntityId,
-      { allowPartial: false },
-    );
-
-    const where = {
-      ...(category ? { category } : {}),
-      ...(link.linkedEntityType
-        ? {
-            linkedEntityType: link.linkedEntityType,
-            linkedEntityId: link.linkedEntityId,
-          }
-        : {}),
-    };
+    const where = this.buildListWhere(filters);
 
     const [total, rows] = await Promise.all([
       this.prisma.document.count({ where }),
@@ -260,6 +246,40 @@ export class DocumentsService {
       contentLength: content.contentLength,
       filename: content.dto.originalFilename,
     };
+  }
+
+  private buildListWhere(filters: {
+    category?: string;
+    linkedEntityType?: string;
+    linkedEntityId?: string;
+    q?: string;
+  }): Prisma.DocumentWhereInput {
+    const where: Prisma.DocumentWhereInput = {};
+
+    const category = filters.category?.trim();
+    if (category) {
+      where.category = category;
+    }
+
+    const link = this.parseOptionalLink(
+      filters.linkedEntityType,
+      filters.linkedEntityId,
+      { allowPartial: false },
+    );
+    if (link.linkedEntityType) {
+      where.linkedEntityType = link.linkedEntityType;
+      where.linkedEntityId = link.linkedEntityId;
+    }
+
+    const q = filters.q?.trim();
+    if (q) {
+      where.OR = [
+        { title: { contains: q, mode: 'insensitive' } },
+        { category: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+
+    return where;
   }
 
   private parseOptionalLink(

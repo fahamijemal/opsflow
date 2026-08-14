@@ -102,6 +102,7 @@ export class DocumentsController {
     @Query('category') category?: string,
     @Query('linkedEntityType') linkedEntityType?: string,
     @Query('linkedEntityId') linkedEntityId?: string,
+    @Query('q') q?: string,
   ) {
     const page = Math.max(1, Number(pageRaw) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(pageSizeRaw) || 20));
@@ -109,6 +110,7 @@ export class DocumentsController {
       category,
       linkedEntityType,
       linkedEntityId,
+      q,
     });
   }
 

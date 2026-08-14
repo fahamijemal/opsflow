@@ -63,7 +63,7 @@
 | document-002 | Version document | implemented — [spec](./document-002-version.md) · [plan](./document-002-version-plan.md) · [tasks](./document-002-version-tasks.md) |
 | document-003 | Polymorphic link to entity | implemented — [spec](./document-003-polymorphic-link.md) · [plan](./document-003-polymorphic-link-plan.md) · [tasks](./document-003-polymorphic-link-tasks.md) |
 | document-004 | Secure download | implemented — [spec](./document-004-secure-download.md) · [plan](./document-004-secure-download-plan.md) · [tasks](./document-004-secure-download-tasks.md) |
-| document-005 | Title/metadata search | planned |
+| document-005 | Title/metadata search | implemented — [spec](./document-005-title-metadata-search.md) · [plan](./document-005-title-metadata-search-plan.md) · [tasks](./document-005-title-metadata-search-tasks.md) |
 
 ## How to add a feature
 

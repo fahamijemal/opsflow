@@ -54,15 +54,33 @@ function matchesWhere(
     category?: string;
     linkedEntityType?: string;
     linkedEntityId?: string;
+    OR?: Array<
+      | { title: { contains: string; mode: 'insensitive' } }
+      | { category: { contains: string; mode: 'insensitive' } }
+    >;
   },
 ): boolean {
-  return (
-    (where.category ? d.category === where.category : true) &&
-    (where.linkedEntityType
-      ? d.linkedEntityType === where.linkedEntityType
-      : true) &&
-    (where.linkedEntityId ? d.linkedEntityId === where.linkedEntityId : true)
-  );
+  if (where.category && d.category !== where.category) return false;
+  if (
+    where.linkedEntityType &&
+    d.linkedEntityType !== where.linkedEntityType
+  ) {
+    return false;
+  }
+  if (where.linkedEntityId && d.linkedEntityId !== where.linkedEntityId) {
+    return false;
+  }
+  if (!where.OR) return true;
+  return where.OR.some((clause) => {
+    if ('title' in clause) {
+      return d.title
+        .toLowerCase()
+        .includes(clause.title.contains.toLowerCase());
+    }
+    return d.category
+      .toLowerCase()
+      .includes(clause.category.contains.toLowerCase());
+  });
 }
 
 function createService() {
@@ -79,6 +97,7 @@ function createService() {
   const versionIds = [VER_ID, VER_ID_2];
   let fileSeq = 0;
   let versionSeq = 0;
+  let docSeq = 0;
 
   const filesService = {
     upload: async (
@@ -120,9 +139,13 @@ function createService() {
     $transaction: async <T>(fn: (tx: typeof prisma) => Promise<T>) => fn(prisma),
     document: {
       create: async ({ data }: { data: Omit<DocRow, 'id' | 'createdAt' | 'updatedAt'> }) => {
+        docSeq += 1;
         const row: DocRow = {
           ...data,
-          id: DOC_ID,
+          id:
+            docSeq === 1
+              ? DOC_ID
+              : `44444444-4444-4444-8444-44444444444${docSeq}`,
           createdAt: new Date('2026-08-13T12:00:00.000Z'),
           updatedAt: new Date('2026-08-13T12:00:00.000Z'),
         };
@@ -132,22 +155,14 @@ function createService() {
       count: async ({
         where,
       }: {
-        where: {
-          category?: string;
-          linkedEntityType?: string;
-          linkedEntityId?: string;
-        };
+        where: Parameters<typeof matchesWhere>[1];
       }) => {
         return documents.filter((d) => matchesWhere(d, where)).length;
       },
       findMany: async ({
         where,
       }: {
-        where: {
-          category?: string;
-          linkedEntityType?: string;
-          linkedEntityId?: string;
-        };
+        where: Parameters<typeof matchesWhere>[1];
       }) => {
         return documents.filter((d) => matchesWhere(d, where));
       },
@@ -284,6 +299,38 @@ describe('DocumentsService', () => {
     const match = await service.list(1, 20, { category: 'contract' });
     assert.equal(match.data[0]?.title, 'A');
     assert.equal(match.data[0]?.versions, undefined);
+  });
+
+  it('searches by partial case-insensitive title or category', async () => {
+    const { service } = createService();
+    await service.create(USER, {
+      title: 'Annual Lease Report',
+      category: 'contract',
+      file: sampleFile(),
+    });
+    await service.create(USER, {
+      title: 'Staff Handbook',
+      category: 'HR-policy',
+      file: sampleFile(),
+    });
+
+    const byTitle = await service.list(1, 20, { q: 'LEASE' });
+    assert.equal(byTitle.meta.total, 1);
+    assert.equal(byTitle.data[0]?.title, 'Annual Lease Report');
+
+    const byCategory = await service.list(1, 20, { q: 'hr-' });
+    assert.equal(byCategory.meta.total, 1);
+    assert.equal(byCategory.data[0]?.title, 'Staff Handbook');
+
+    const combined = await service.list(1, 20, {
+      q: 'lease',
+      category: 'contract',
+    });
+    assert.equal(combined.meta.total, 1);
+    assert.equal(combined.data[0]?.title, 'Annual Lease Report');
+
+    const none = await service.list(1, 20, { q: 'missing-term' });
+    assert.equal(none.meta.total, 0);
   });
 
   it('returns a document with version history', async () => {

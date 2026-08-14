@@ -84,4 +84,4 @@ pnpm --filter @opsflow/web dev     # :3000
 
 ## Repo status
 
-SDD specs updated to **SRS v1.0**. Foundation, Module 8 **access-001**–**004**, Document **document-001**–**004**, Property **property-001**–**005**, Customer **customer-001**–**004**, Workflow **workflow-001**–**004**, and Collaboration **collab-003** (notifications) are implemented. Next: collab-001/002 (comments + WebSocket), then BI/Executive.
+SDD specs updated to **SRS v1.0**. Foundation, Module 8 **access-001**–**004**, Document **document-001**–**005**, Property **property-001**–**005**, Customer **customer-001**–**004**, Workflow **workflow-001**–**004**, and Collaboration **collab-001**–**004** are implemented. Next: BI/Executive (Week 4).

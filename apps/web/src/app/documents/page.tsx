@@ -18,6 +18,8 @@ export default function DocumentsPage() {
   const pageSize = 20;
   const [category, setCategory] = useState('');
   const [appliedCategory, setAppliedCategory] = useState('');
+  const [q, setQ] = useState('');
+  const [appliedQ, setAppliedQ] = useState('');
   const [linkType, setLinkType] = useState('');
   const [linkId, setLinkId] = useState('');
   const [appliedLinkType, setAppliedLinkType] = useState('');
@@ -66,6 +68,7 @@ export default function DocumentsPage() {
         category: appliedCategory,
         linkedEntityType: appliedLinkType,
         linkedEntityId: appliedLinkId,
+        q: appliedQ,
       },
     ],
     enabled: canRead,
@@ -76,6 +79,9 @@ export default function DocumentsPage() {
       });
       if (appliedCategory) {
         params.set('category', appliedCategory);
+      }
+      if (appliedQ) {
+        params.set('q', appliedQ);
       }
       if (appliedLinkType && appliedLinkId) {
         params.set('linkedEntityType', appliedLinkType);
@@ -140,6 +146,7 @@ export default function DocumentsPage() {
     e.preventDefault();
     setPage(1);
     setAppliedCategory(category.trim());
+    setAppliedQ(q.trim());
     setAppliedLinkType(linkType.trim());
     setAppliedLinkId(linkId.trim());
   }
@@ -257,8 +264,16 @@ export default function DocumentsPage() {
       <section>
         <form
           onSubmit={onFilter}
-          style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}
+          style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap', alignItems: 'end' }}
         >
+          <label>
+            Search title or category
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              style={{ display: 'block', marginTop: 4 }}
+            />
+          </label>
           <label>
             Filter by category
             <input
@@ -299,7 +314,7 @@ export default function DocumentsPage() {
         {listQuery.isError ? (
           <p role="alert">Failed to load documents.</p>
         ) : rows.length === 0 && !listQuery.isLoading ? (
-          <p>No documents yet.</p>
+          <p>No documents match.</p>
         ) : !listQuery.isLoading ? (
           <DocumentsTable rows={rows} />
         ) : null}
