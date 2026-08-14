@@ -21,6 +21,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ApiError, apiFetch, apiFetchPaginated } from '@/lib/api';
 import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { CommentThread } from '@/components/comment-thread';
 
 export default function PropertyDetailPage() {
   const params = useParams<{ id: string }>();
@@ -69,6 +70,10 @@ export default function PropertyDetailPage() {
     meQuery.data?.permissions.includes('clients:read') ?? false;
   const canReadDocuments =
     meQuery.data?.permissions.includes('documents:read') ?? false;
+  const canReadComments =
+    meQuery.data?.permissions.includes('comments:read') ?? false;
+  const canWriteComments =
+    meQuery.data?.permissions.includes('comments:write') ?? false;
 
   const propertyQuery = useQuery({
     queryKey: ['properties', id],
@@ -483,6 +488,15 @@ export default function PropertyDetailPage() {
               </ul>
             )}
           </section>
+
+          <CommentThread
+            entityType="Property"
+            entityId={id}
+            canRead={canReadComments}
+            canWrite={canWriteComments}
+            enabled={!!propertyQuery.data}
+            currentUserId={meQuery.data?.id}
+          />
         </>
       ) : null}
     </main>

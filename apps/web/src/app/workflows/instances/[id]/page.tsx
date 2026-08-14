@@ -8,6 +8,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { CommentThread } from '@/components/comment-thread';
 
 export default function WorkflowInstancePage() {
   const params = useParams<{ id: string }>();
@@ -41,6 +42,10 @@ export default function WorkflowInstancePage() {
   }, [meQuery.isError, router]);
 
   const canRead = meQuery.data?.permissions.includes('workflows:read') ?? false;
+  const canReadComments =
+    meQuery.data?.permissions.includes('comments:read') ?? false;
+  const canWriteComments =
+    meQuery.data?.permissions.includes('comments:write') ?? false;
 
   const instanceQuery = useQuery({
     queryKey: ['workflow-instances', id],
@@ -231,6 +236,15 @@ export default function WorkflowInstancePage() {
               </ul>
             )}
           </section>
+
+          <CommentThread
+            entityType="WorkflowInstance"
+            entityId={id}
+            canRead={canReadComments}
+            canWrite={canWriteComments}
+            enabled={!!inst}
+            currentUserId={meQuery.data?.id}
+          />
         </>
       ) : null}
     </main>

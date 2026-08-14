@@ -63,10 +63,10 @@
 
 | Spec ID | Feature | Status |
 |---------|---------|--------|
-| collab-001 | Comments on any entity | planned |
-| collab-002 | WebSocket comment broadcast | planned |
+| collab-001 | Comments on any entity | implemented |
+| collab-002 | WebSocket comment broadcast | implemented |
 | collab-003 | In-app notifications | implemented |
-| collab-004 | Presence indicator | planned |
+| collab-004 | Presence indicator | implemented |
 
 ## How to add a feature
 

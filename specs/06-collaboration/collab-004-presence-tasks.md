@@ -2,5 +2,5 @@
 
 ## Tasks
 
-- [ ] 1. Gateway presence rooms
-- [ ] 2. PresenceIndicator in CommentThread
+- [x] 1. Gateway presence rooms
+- [x] 2. PresenceIndicator in CommentThread

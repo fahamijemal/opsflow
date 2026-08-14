@@ -14,6 +14,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ApiError, apiFetch, apiFetchPaginated } from '@/lib/api';
 import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { CommentThread } from '@/components/comment-thread';
 
 export default function ClientDetailPage() {
   const params = useParams<{ id: string }>();
@@ -54,6 +55,10 @@ export default function ClientDetailPage() {
     meQuery.data?.permissions.includes('clients:contact:write') ?? false;
   const canReadDocuments =
     meQuery.data?.permissions.includes('documents:read') ?? false;
+  const canReadComments =
+    meQuery.data?.permissions.includes('comments:read') ?? false;
+  const canWriteComments =
+    meQuery.data?.permissions.includes('comments:write') ?? false;
 
   const clientQuery = useQuery({
     queryKey: ['clients', id],
@@ -279,6 +284,15 @@ export default function ClientDetailPage() {
               </ul>
             )}
           </section>
+
+          <CommentThread
+            entityType="Client"
+            entityId={id}
+            canRead={canReadComments}
+            canWrite={canWriteComments}
+            enabled={!!clientQuery.data}
+            currentUserId={meQuery.data?.id}
+          />
         </>
       ) : null}
     </main>

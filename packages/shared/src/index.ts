@@ -560,6 +560,8 @@ export const API_PATHS = {
   workflowInstanceReject: (id: string) =>
     `/api/v1/workflows/instances/${id}/reject`,
   comments: '/api/v1/comments',
+  commentsForEntity: (entityType: LinkedEntityType, entityId: string) =>
+    `/api/v1/comments?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`,
 } as const;
 
 /** Max upload size for documents/files (10 MiB). */

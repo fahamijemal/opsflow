@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { ApiError, apiDownload, apiFetch, apiUpload } from '@/lib/api';
 import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
 import { DocumentVersionsTable } from '../document-versions';
+import { CommentThread } from '@/components/comment-thread';
 
 export default function DocumentDetailPage() {
   const router = useRouter();
@@ -47,6 +48,10 @@ export default function DocumentDetailPage() {
     meQuery.data?.permissions.includes('documents:write') ?? false;
   const canRead =
     meQuery.data?.permissions.includes('documents:read') ?? false;
+  const canReadComments =
+    meQuery.data?.permissions.includes('comments:read') ?? false;
+  const canWriteComments =
+    meQuery.data?.permissions.includes('comments:write') ?? false;
 
   const detailQuery = useQuery({
     queryKey: ['documents', documentId],
@@ -210,6 +215,15 @@ export default function DocumentDetailPage() {
         </h2>
         <DocumentVersionsTable rows={versions} />
       </section>
+
+      <CommentThread
+        entityType="Document"
+        entityId={documentId}
+        canRead={canReadComments}
+        canWrite={canWriteComments}
+        enabled={!!doc}
+        currentUserId={meQuery.data?.id}
+      />
     </main>
   );
 }

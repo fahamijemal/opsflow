@@ -2,6 +2,6 @@
 
 ## Tasks
 
-- [ ] 1. Prisma + shared + permissions
-- [ ] 2. CommentsService/Controller + tests
-- [ ] 3. Web CommentThread on entity details
+- [x] 1. Prisma + shared + permissions
+- [x] 2. CommentsService/Controller + tests
+- [x] 3. Web CommentThread on entity details
