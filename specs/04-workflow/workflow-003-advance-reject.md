@@ -25,3 +25,13 @@ Advance only forward one stage; reject returns to a prior stage. Only current-st
 ## Advance terminal
 
 Advancing from the last stage sets status `Approved`.
+
+## UI
+
+- **Design:** [design-system.md `DS-WF-DETAIL`](../00-product/design-system.md#ds-wf-detail)
+- Header actions (current-stage assignee only):
+  - **Reject** — outline danger; opens dialog: target prior stage (`toStageKey`) + optional comment → `POST .../reject`
+  - **Advance Stage** — dark primary, gold label; optional comment confirm → `POST .../advance`
+- After success: invalidate instance query; StageStepper + Audit Trail update without full page reload
+- Non-assignee: actions hidden (not merely disabled); API still returns 403 if called
+- Terminal `Approved` / rejected-complete: hide Advance/Reject

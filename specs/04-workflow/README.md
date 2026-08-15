@@ -59,7 +59,8 @@
 ## Frontend
 
 - Route: `apps/web/app/(dashboard)/workflows/`
-- Wireframe: [architecture.md §3.8](../00-product/architecture.md#ui-wireframes) Figure 6
+- Design: [design-system.md §5.6](../00-product/design-system.md#56-module-4--workflow) — `DS-WF-LIST`, `DS-WF-DETAIL`
+- Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 - Sequence: [architecture.md — workflow stage transition](../00-product/architecture.md#sequence-diagram--workflow-stage-transition)
 
 ## Feature backlog (granular specs)

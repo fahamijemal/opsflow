@@ -56,8 +56,9 @@
 
 ## Frontend
 
-- Shared comment/notification components embedded in entity detail views
-- Notification bell in dashboard shell
+- Shared comment/notification components embedded in entity detail views (see `CommentBox`, `ActivityFeed` in [design-system.md §3](../00-product/design-system.md#3-shared-components))
+- Notification bell in dashboard shell ([ui-001](../00-product/ui-001-dashboard-shell-auth.md))
+- Used on: `DS-PROP-DETAIL`, `DS-CLIENT-DETAIL`, `DS-DOC-DETAIL`, `DS-WF-DETAIL`
 
 ## Feature backlog (granular specs)
 

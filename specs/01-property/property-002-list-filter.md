@@ -50,8 +50,11 @@ Response envelope unchanged. Filters combine with AND. Still excludes archived r
 ### UI
 
 - Route: existing `/properties`
-- Filter bar: search (`q`), Status select, Type text input, Created from/to date inputs, Apply (and Clear)
-- TanStack Table: column header sort toggles for Name, Type, Status, Size, Updated (maps to `sort`/`order`; resets to page 1)
+- **Design:** [design-system.md `DS-PROP-LIST`](../../00-product/design-system.md#ds-prop-list)
+- Filter bar: search (`q`), Status select, Type select (Apply optional — refetch on change)
+- TanStack Table columns: **Name, Address, Type, Status** (match Figma; hide Size/Updated until toggled in column picker)
+- Primary action: gold “Add property” in `PageHeader`
+- Pagination footer: “Showing X to Y of Z entries”
 - Query keys: `['properties', { page, pageSize, status, type, q, createdFrom, createdTo, sort, order }]`
 - Changing filters invalidates/refetches without full page reload
 

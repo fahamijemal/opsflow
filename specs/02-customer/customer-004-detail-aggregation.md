@@ -49,7 +49,12 @@ For ClientDto embed use:
 
 ## UI
 
-- `/clients/[id]`: **Linked properties** + **Linked documents** sections; property name → `/properties/:id`; document → `/documents/:id`
+- Route: `/clients/[id]`
+- **Design:** [design-system.md `DS-CLIENT-DETAIL`](../../00-product/design-system.md#ds-client-detail)
+- “← Back to Clients”; header with Edit Profile, status badge, Archive
+- Tabs: **Contact Log** (default), **Activity Stream**
+- Sections: **Linked Properties**, **Linked Documents**, **Notes** (`CommentBox`)
+- Property name → `/properties/:id`; document → `/documents/:id`
 
 ## Acceptance criteria
 

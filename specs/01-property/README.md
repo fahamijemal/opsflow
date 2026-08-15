@@ -60,7 +60,8 @@ Enforced via Module 8 permission matrix — unauthorized actions return HTTP 403
 ## Frontend
 
 - Route: `apps/web/app/(dashboard)/properties/`
-- Wireframe: [architecture.md §3.8](../00-product/architecture.md#ui-wireframes) Figure 5
+- Design: [design-system.md §5.3](../00-product/design-system.md#53-module-1--property) — `DS-PROP-LIST`, `DS-PROP-DETAIL`
+- Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 
 ## Feature backlog (granular specs)
 

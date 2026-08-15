@@ -30,8 +30,12 @@ No new tables. Uses:
 
 ## UI
 
-- `/properties/[id]`: section **Linked documents** with title, category, version, link to `/documents/:id`
-- Occupancy section already lists linked clients (link client name to `/clients/:id`)
+- Route: `/properties/[id]`
+- **Design:** [design-system.md `DS-PROP-DETAIL`](../../00-product/design-system.md#ds-prop-detail)
+- Breadcrumb: `Properties / {name}`; header with status badge, Edit + Archive actions
+- Sections: **Maintenance Requests** (top 3 + View All), **Recent Activity**, **Linked Clients**, **Linked Documents**, **Notes** (`CommentBox`)
+- Linked documents: title, category, version, link to `/documents/:id`
+- Occupancy client names link to `/clients/:id`
 
 ## Acceptance criteria
 

@@ -155,7 +155,7 @@ Applied consistently to every module's Core Features table in Section 4. Introdu
 
 ## 3. System Architecture
 
-See [architecture.md](./architecture.md) for diagrams, monorepo layout, polymorphic convention, and wireframe references.
+See [architecture.md](./architecture.md) for diagrams, monorepo layout, polymorphic convention. Visual UI spec: [design-system.md](./design-system.md) (Figma-derived; supersedes low-fidelity wireframes).
 
 ### 3.1 Monorepo Structure
 
@@ -192,7 +192,7 @@ The v1.1 SRS used `linkedEntityType` / `linkedEntityId` pairs on Document, Workf
 
 ### 3.4–3.8 Visual Models
 
-Layered architecture, data flow, workflow stage-transition sequence, ER model, and UI wireframes are documented in [architecture.md](./architecture.md).
+Layered architecture, data flow, workflow stage-transition sequence, ER model, and UI design system are documented in [architecture.md](./architecture.md) and [design-system.md](./design-system.md).
 
 ---
 

@@ -46,6 +46,7 @@ Entities, fields, ownership. Link `../00-product/domain-model.md` / `data-model.
 
 - Routes, tables, forms
 - TanStack Query keys
+- **Design screen ID** from [design-system.md](../00-product/design-system.md) when applicable (e.g. `DS-PROP-LIST`)
 
 ## Acceptance criteria
 

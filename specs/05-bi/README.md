@@ -51,15 +51,17 @@ Primarily read-only aggregation. Optional:
 ## Frontend
 
 - Route: `apps/web/app/(dashboard)/analytics/`
+- Design: [design-system.md §5.7](../00-product/design-system.md#57-module-5--bi) — `DS-ANALYTICS`
+- Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 
 ## Feature backlog (granular specs)
 
 | Spec ID | Feature | Status |
 |---------|---------|--------|
-| bi-001 | Overview KPI dashboard | planned |
-| bi-002 | Workflow completion-rate chart | planned |
-| bi-003 | CSV export | planned |
-| bi-004 | Date range filters | planned |
+| bi-001 | Overview KPI dashboard | implemented — [spec](./bi-001-overview-kpi.md) · [plan](./bi-001-overview-kpi-plan.md) · [tasks](./bi-001-overview-kpi-tasks.md) |
+| bi-002 | Workflow completion-rate chart | implemented — [spec](./bi-002-workflow-completion-chart.md) · [plan](./bi-002-workflow-completion-chart-plan.md) · [tasks](./bi-002-workflow-completion-chart-tasks.md) |
+| bi-003 | CSV export | implemented — [spec](./bi-003-csv-export.md) · [plan](./bi-003-csv-export-plan.md) · [tasks](./bi-003-csv-export-tasks.md) |
+| bi-004 | Date range filters | implemented — [spec](./bi-004-date-range-filters.md) · [plan](./bi-004-date-range-filters-plan.md) · [tasks](./bi-004-date-range-filters-tasks.md) |
 
 ## How to add a feature
 

@@ -117,9 +117,11 @@ Base path `/api/v1`. Auth required. Envelope per [api-conventions.md](../00-prod
 
 ### UI
 
-- Route: `apps/web/src/app/users/page.tsx` (moves under `(dashboard)/admin/` later)
-- List: name, email, role (or “unassigned”)
-- Create form: name, email, password, optional phone/department, optional role (including Unassigned)
+- Route: `/admin/users`
+- **Design:** [design-system.md `DS-USER-LIST`](../../00-product/design-system.md#ds-user-list)
+- PageHeader: “Users”, subtitle, gold “Add user”
+- TanStack Table columns: Name, Department, Role, Status
+- Create form: name, email, password, optional phone/department, optional role
 - Admin: per-row role select calling `PATCH /users/:id/role`
 - TanStack Query keys: `['users', { page, pageSize }]`, `['users', userId]`, `['roles']`
 

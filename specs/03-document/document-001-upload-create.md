@@ -151,14 +151,13 @@ List responses omit `versions` (detail only).
 
 ### UI
 
-- Route: `apps/web/src/app/documents/page.tsx` (moves under `(dashboard)` when the shell exists)
-- TanStack Table: title, category, version, uploaded time
-- Filter by category; no full page reload
-- Upload form (title, category, file) visible only when `documents:write`
-- Distinct loading, error, and empty states
-- After successful upload, invalidate `['documents', …]` so the new row appears without a full page reload
-- TanStack Query keys: `['documents', { page, pageSize, category }]`, `['documents', documentId]`
-- Home link when the user has `documents:read`
+- Route: `/documents`
+- **Design:** [design-system.md `DS-DOC-LIST`](../../00-product/design-system.md#ds-doc-list)
+- PageHeader: “Documents”, gold “Upload document”
+- TanStack Table columns: Title, Category, Linked To, Uploaded By, Version, Date
+- Search + category filter; no full page reload
+- Upload form (title, category, file, optional link) visible only when `documents:write`
+- TanStack Query keys: `['documents', { page, pageSize, category, q }]`, `['documents', documentId]`
 
 ### Shared types
 

@@ -167,15 +167,21 @@ Core entities:
 - **DOCUMENT** (linkedEntityType, linkedEntityId) → **DOCUMENT_VERSION**
 - Polymorphic links connect COMMENT, DOCUMENT, WORKFLOW_INSTANCE to CONTACT_LOG, MAINTENANCE_REQUEST, OCCUPANCY_RECORD
 
-## UI wireframes
+## UI design & wireframes
 
-Low-fidelity layout references for consistency with the shared dashboard shell (Section 2.4). Not final visual design.
+**Canonical visual spec:** [design-system.md](./design-system.md) — Figma-derived tokens, shared components, and screen IDs (`DS-*`). Source assets: `opsflow design.pdf`, `opsflow design/*.png`.
 
-**Figure 5 — Property list (Module 1):** Sidebar (Properties, Clients, Documents, Workflows, Analytics, Executive, Admin) + TanStack Table with columns Name, Address, Type, Status, Updated; search-by-name, Status/Type filters, "+ New Property" button.
+**Cross-cutting implementation spec:** [ui-001-dashboard-shell-auth.md](./ui-001-dashboard-shell-auth.md) — AppShell, auth pages, Tailwind tokens.
 
-**Figure 6 — Workflow instance detail (Module 4):** Stage stepper (Submitted → Manager Review → Finance Review → Approved), Audit Trail, Linked Documents, Comments thread with post box; Advance/Reject actions for current assignee.
+Legacy SRS figure names map to design-system screen IDs:
 
-**Figure 7 — Executive summary (Module 7):** KPI cards (properties, clients, workflows, documents), Flagged Items table, Executive Note composer against flagged items. Admin/Executive only.
+| Legacy figure | Screen ID | Module |
+|---------------|-----------|--------|
+| Figure 5 — Property list | `DS-PROP-LIST` | 1 |
+| Figure 6 — Workflow instance detail | `DS-WF-DETAIL` | 4 |
+| Figure 7 — Executive summary | `DS-EXEC-SUMMARY` | 7 |
+
+Additional approved screens: auth (`DS-AUTH-*`), client/document lists & details, analytics (`DS-ANALYTICS`), user management (`DS-USER-LIST`). Enterprise executive dashboard (`DS-EXEC-ENTERPRISE`) is **out of scope** for v1.0.
 
 ## Frontend conventions
 

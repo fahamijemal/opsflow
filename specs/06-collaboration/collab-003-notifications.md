@@ -29,3 +29,11 @@ Permission: `notifications:read` (all roles). Create via exported service only.
 
 - WebSocket push (collab-002)
 - Mentions
+
+## UI
+
+- **Shell:** notification bell in AppShell top bar (visible when authenticated); unread count badge
+- Panel / dropdown: list from `GET /notifications` — message, relative time, unread styling; click marks read + navigates to linked entity when `linkedEntityType`/`linkedEntityId` set
+- Workflow assignments → `/workflows/[id]`
+- Empty state: “No notifications”
+- No dedicated Figma frame; match §2 tokens and `shadow-sm` surfaces from [design-system.md](../00-product/design-system.md)

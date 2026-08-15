@@ -52,6 +52,8 @@
 ## Frontend
 
 - Route: `apps/web/app/(dashboard)/clients/`
+- Design: [design-system.md §5.4](../00-product/design-system.md#54-module-2--customer) — `DS-CLIENT-LIST`, `DS-CLIENT-DETAIL`
+- Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 
 ## Feature backlog (granular specs)
 

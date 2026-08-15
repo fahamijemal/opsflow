@@ -54,6 +54,8 @@
 ## Frontend
 
 - Route: `apps/web/app/(dashboard)/documents/`
+- Design: [design-system.md §5.5](../00-product/design-system.md#55-module-3--document) — `DS-DOC-LIST`, `DS-DOC-DETAIL`
+- Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 
 ## Feature backlog (granular specs)
 

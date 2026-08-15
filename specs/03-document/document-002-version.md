@@ -80,15 +80,15 @@ Base path `/api/v1`. Auth required. Envelope per [api-conventions.md](../00-prod
 
 ### UI
 
-- List `/documents`: title links to `/documents/:id`
-- Detail `apps/web/src/app/documents/[id]/page.tsx`:
-  - Title, category, current version
-  - Version history list: version number, uploaded time (newest first)
-  - Distinct loading, error (`DOCUMENT_NOT_FOUND`), and empty-history-impossible (always at least version 1)
-  - “Upload new version” form (file only) visible when `documents:write`
-  - After success, invalidate `['documents']` and `['documents', documentId]` so the list and history update without a full page reload
+- Route: `/documents/[id]`
+- **Design:** [design-system.md `DS-DOC-DETAIL`](../../00-product/design-system.md#ds-doc-detail)
+- Header: title, category badge, linked entity chip; actions Edit + Download
+- “Uploaded by: {name}” metadata line
+- **Version History** panel: versions newest first; current row has gold `CURRENT` badge, file size, change note, timestamp
+- **Activity** feed for upload/metadata events
+- **Comments** thread + CommentBox (Module 6)
+- “Upload new version” form (file only) visible when `documents:write`
 - TanStack Query key: `['documents', documentId]`
-- Do not add a download control (document-004)
 
 ### Shared types
 

@@ -38,8 +38,13 @@ No schema changes.
 
 ### UI
 
-- Column header sort on Name, Email, Type, Status, Created
-- Status filter select + existing search
+- Route: `/clients`
+- **Design:** [design-system.md `DS-CLIENT-LIST`](../../00-product/design-system.md#ds-client-list)
+- PageHeader: title “Clients”, subtitle, gold “Add client”
+- Filters: search, Status select, Type select
+- TanStack Table columns: Name (with `AvatarInitials`), Type, Email, Phone, Status
+- Column header sort on Name, Email, Type, Status
+- Pagination: “Showing X to Y of Z entries”
 - Query key includes sort/order/status
 
 ## Acceptance criteria

@@ -49,15 +49,17 @@ Primarily reads aggregated data from other modules' tables.
 ## Frontend
 
 - Route: `apps/web/app/(dashboard)/executive/`
-- Wireframe: [architecture.md §3.8](../00-product/architecture.md#ui-wireframes) Figure 7
+- Design: [design-system.md §5.8](../00-product/design-system.md#58-module-7--executive) — `DS-EXEC-SUMMARY` (in scope)
+- Out of scope: `DS-EXEC-ENTERPRISE` (Global View / initiatives table in Figma)
+- Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 
 ## Feature backlog (granular specs)
 
 | Spec ID | Feature | Status |
 |---------|---------|--------|
-| executive-001 | Executive summary KPIs | planned |
-| executive-002 | Flagged items (stalled/overdue) | planned |
-| executive-003 | Executive notes | planned |
+| executive-001 | Executive summary KPIs | implemented — [spec](./executive-001-summary-kpis.md) · [plan](./executive-001-summary-kpis-plan.md) · [tasks](./executive-001-summary-kpis-tasks.md) |
+| executive-002 | Flagged items (stalled/overdue) | implemented — [spec](./executive-002-flagged-items.md) · [plan](./executive-002-flagged-items-plan.md) · [tasks](./executive-002-flagged-items-tasks.md) |
+| executive-003 | Executive notes | implemented — [spec](./executive-003-executive-notes.md) · [plan](./executive-003-executive-notes-plan.md) · [tasks](./executive-003-executive-notes-tasks.md) |
 
 ## How to add a feature
 

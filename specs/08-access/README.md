@@ -59,7 +59,9 @@ Module 8 gates all other modules. See [integration.md](../00-product/integration
 
 ## Frontend
 
-- Route: `apps/web/app/(dashboard)/admin/`
+- Routes: `/login`, `/activate` (auth); `/admin/users` (user management); `/profile` (self-service)
+- Design: [design-system.md §5.1, §5.9](../00-product/design-system.md#51-auth-module-8) — `DS-AUTH-SIGNIN`, `DS-AUTH-ACTIVATE`, `DS-USER-LIST`, `DS-PROFILE`
+- Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 
 ## Feature backlog (granular specs)
 
@@ -69,10 +71,14 @@ Module 8 gates all other modules. See [integration.md](../00-product/integration
 | access-002 | Permission matrix JSON + guard | implemented |
 | access-003 | Activate/deactivate user | implemented — [spec](./access-003-user-status.md) · [plan](./access-003-user-status-plan.md) · [tasks](./access-003-user-status-tasks.md) |
 | access-004 | Self-service profile (`PATCH /users/me`) | implemented — [spec](./access-004-self-profile.md) · [plan](./access-004-self-profile-plan.md) · [tasks](./access-004-self-profile-tasks.md) |
-| access-005 | Login activity log | planned |
-| access-006 | Permission matrix admin UI | planned |
+| access-005 | Login activity log | implemented — [spec](./access-005-login-activity.md) · [plan](./access-005-login-activity-plan.md) · [tasks](./access-005-login-activity-tasks.md) |
+| access-006 | Permission matrix admin UI | implemented — [spec](./access-006-permission-matrix-ui.md) · [plan](./access-006-permission-matrix-ui-plan.md) · [tasks](./access-006-permission-matrix-ui-tasks.md) |
 
-## Legacy foundation specs
+## Cross-cutting UI
+
+| Spec ID | Feature | Status |
+|---------|---------|--------|
+| ui-001 | Dashboard shell, tokens & auth screens | approved — [spec](../00-product/ui-001-dashboard-shell-auth.md) · [plan](../00-product/ui-001-dashboard-shell-auth-plan.md) · [tasks](../00-product/ui-001-dashboard-shell-auth-tasks.md) · [design-system](../00-product/design-system.md) |
 
 
 ## How to add a feature
