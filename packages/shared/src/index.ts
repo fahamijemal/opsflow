@@ -51,7 +51,11 @@ export type PermissionCode =
   | 'workflows:templates:write'
   | 'workflows:instances:write'
   | 'comments:read'
-  | 'comments:write';
+  | 'comments:write'
+  | 'analytics:read'
+  | 'analytics:reports'
+  | 'executive:read'
+  | 'executive:write';
 
 export const LINKED_ENTITY_TYPES = [
   'Property',
@@ -194,6 +198,158 @@ export type PresenceViewerDto = {
   userId: string;
   displayName: string;
 };
+
+export type PropertyStatusCountDto = {
+  status: PropertyStatus;
+  count: number;
+};
+
+export type AnalyticsOverviewDto = {
+  properties: {
+    total: number;
+    byStatus: PropertyStatusCountDto[];
+  };
+  clients: {
+    total: number;
+    active: number;
+  };
+  workflows: {
+    open: number;
+    total: number;
+  };
+  documents: {
+    total: number;
+  };
+  generatedAt: string;
+};
+
+export type WorkflowCompletionRatePointDto = {
+  date: string;
+  started: number;
+  completed: number;
+  /** 0–1; 0 when started is 0 */
+  rate: number;
+};
+
+export type WorkflowCompletionRateDto = {
+  /** Present when preset window (30/90) was used */
+  days?: 30 | 90;
+  from: string;
+  to: string;
+  points: WorkflowCompletionRatePointDto[];
+  summary: {
+    started: number;
+    completed: number;
+    rate: number;
+  };
+  generatedAt: string;
+};
+
+export type PropertyOccupancyStatusCountDto = {
+  status: PropertyStatus;
+  count: number;
+};
+
+export type PropertyOccupancyAnalyticsDto = {
+  from: string | null;
+  to: string | null;
+  totalRecords: number;
+  startedInRange: number;
+  endedInRange: number;
+  byPropertyStatus: PropertyOccupancyStatusCountDto[];
+  generatedAt: string;
+};
+
+export type AnalyticsDateRangeQuery = {
+  from?: string;
+  to?: string;
+};
+
+export type AnalyticsPropertyOccupancyExportQuery = AnalyticsDateRangeQuery & {
+  propertyStatus?: PropertyStatus;
+};
+
+export type AnalyticsClientActivityExportQuery = AnalyticsDateRangeQuery & {
+  logType?: ContactLogType;
+};
+
+export type ExecutiveSummaryDto = {
+  properties: {
+    total: number;
+    occupied: number;
+    underMaintenance: number;
+  };
+  clients: {
+    total: number;
+    active: number;
+  };
+  workflows: {
+    open: number;
+    total: number;
+  };
+  documents: {
+    total: number;
+  };
+  flagged: {
+    stalledWorkflows: number;
+    overdueMaintenance: number;
+    total: number;
+  };
+  generatedAt: string;
+};
+
+export const EXECUTIVE_FLAG_TYPES = [
+  'stalled_workflow',
+  'overdue_maintenance',
+] as const;
+
+export type ExecutiveFlagType = (typeof EXECUTIVE_FLAG_TYPES)[number];
+
+export function isExecutiveFlagType(
+  value: string,
+): value is ExecutiveFlagType {
+  return (EXECUTIVE_FLAG_TYPES as readonly string[]).includes(value);
+}
+
+export type ExecutiveFlagDto = {
+  flagType: ExecutiveFlagType;
+  linkedEntityType: LinkedEntityType;
+  linkedEntityId: string;
+  title: string;
+  detail: string;
+  daysInState: number;
+  since: string;
+};
+
+export type ExecutiveNoteDto = {
+  id: string;
+  linkedEntityType: LinkedEntityType;
+  linkedEntityId: string;
+  authorId: string;
+  authorName: string;
+  note: string;
+  createdAt: string;
+};
+
+export type CreateExecutiveNoteRequest = {
+  linkedEntityType: LinkedEntityType;
+  linkedEntityId: string;
+  note: string;
+};
+
+export const ANALYTICS_EXPORT_REPORT_TYPES = [
+  'property-occupancy',
+  'client-activity',
+] as const;
+
+export type AnalyticsExportReportType =
+  (typeof ANALYTICS_EXPORT_REPORT_TYPES)[number];
+
+export function isAnalyticsExportReportType(
+  value: string,
+): value is AnalyticsExportReportType {
+  return (ANALYTICS_EXPORT_REPORT_TYPES as readonly string[]).includes(value);
+}
 
 export const SOCKET_NAMESPACE = '/realtime';
 
@@ -443,6 +599,14 @@ export type RoleDto = {
   permissions: PermissionCode[];
 };
 
+export type LoginActivityDto = {
+  id: string;
+  userId: string;
+  success: boolean;
+  ipAddress: string | null;
+  createdAt: string;
+};
+
 export type AuditAction =
   | 'auth.login'
   | 'user.created'
@@ -520,6 +684,20 @@ export type UpdateMeRequest = {
   department?: string | null;
 };
 
+function appendQuery(
+  path: string,
+  params: Record<string, string | undefined>,
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') {
+      search.set(key, value);
+    }
+  }
+  const qs = search.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
 export const API_PATHS = {
   authLogin: '/api/v1/auth/login',
   authMe: '/api/v1/auth/me',
@@ -528,6 +706,8 @@ export const API_PATHS = {
   user: (id: string) => `/api/v1/users/${id}`,
   userRole: (id: string) => `/api/v1/users/${id}/role`,
   userStatus: (id: string) => `/api/v1/users/${id}/status`,
+  userLoginActivity: (id: string, page = 1, pageSize = 20) =>
+    `/api/v1/users/${id}/login-activity?page=${page}&pageSize=${pageSize}`,
   roles: '/api/v1/roles',
   auditEvents: '/api/v1/audit-events',
   files: '/api/v1/files',
@@ -562,6 +742,38 @@ export const API_PATHS = {
   comments: '/api/v1/comments',
   commentsForEntity: (entityType: LinkedEntityType, entityId: string) =>
     `/api/v1/comments?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`,
+  analyticsOverview: '/api/v1/analytics/overview',
+  analyticsWorkflowCompletionRate: (
+    opts: { days?: 30 | 90; from?: string; to?: string } = {},
+  ) =>
+    appendQuery('/api/v1/analytics/workflows/completion-rate', {
+      days: opts.from && opts.to ? undefined : String(opts.days ?? 30),
+      from: opts.from,
+      to: opts.to,
+    }),
+  analyticsPropertyOccupancy: (opts: AnalyticsDateRangeQuery = {}) =>
+    appendQuery('/api/v1/analytics/properties/occupancy', {
+      from: opts.from,
+      to: opts.to,
+    }),
+  analyticsExport: (
+    reportType: AnalyticsExportReportType,
+    opts:
+      | AnalyticsPropertyOccupancyExportQuery
+      | AnalyticsClientActivityExportQuery = {},
+  ) =>
+    appendQuery(`/api/v1/analytics/export/${reportType}`, {
+      from: opts.from,
+      to: opts.to,
+      propertyStatus:
+        'propertyStatus' in opts ? opts.propertyStatus : undefined,
+      logType: 'logType' in opts ? opts.logType : undefined,
+    }),
+  executiveSummary: '/api/v1/executive/summary',
+  executiveFlags: '/api/v1/executive/flags',
+  executiveNotes: '/api/v1/executive/notes',
+  executiveNotesForEntity: (entityType: LinkedEntityType, entityId: string) =>
+    `/api/v1/executive/notes?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`,
 } as const;
 
 /** Max upload size for documents/files (10 MiB). */

@@ -22,7 +22,11 @@
       "workflows:templates:write",
       "workflows:instances:write",
       "comments:read",
-      "comments:write"
+      "comments:write",
+      "analytics:read",
+      "analytics:reports",
+      "executive:read",
+      "executive:write"
     ],
     "manager": [
       "users:read",
@@ -42,7 +46,9 @@
       "workflows:read",
       "workflows:instances:write",
       "comments:read",
-      "comments:write"
+      "comments:write",
+      "analytics:read",
+      "analytics:reports"
     ],
     "staff": [
       "files:read",
@@ -54,7 +60,8 @@
       "notifications:read",
       "workflows:read",
       "comments:read",
-      "comments:write"
+      "comments:write",
+      "analytics:read"
     ]
   }
 }
