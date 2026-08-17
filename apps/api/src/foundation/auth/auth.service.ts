@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { getPermissionsForRole } from '@opsflow/config';
 import type {
   AuthUserDto,
+  LoginActivityDto,
   LoginResponseData,
   PermissionCode,
   RoleCode,
@@ -34,13 +35,25 @@ export class AuthService {
     private readonly auditService: AuditService,
   ) {}
 
-  async login(email: string, password: string): Promise<LoginResponseData> {
+  async login(
+    email: string,
+    password: string,
+    ipAddress?: string | null,
+  ): Promise<LoginResponseData> {
     const user = await this.prisma.user.findUnique({
       where: { email: email.toLowerCase() },
     });
 
     const valid =
       !!user && (await argon2.verify(user.passwordHash, password));
+
+    if (user) {
+      await this.recordLoginActivity(
+        user.id,
+        valid && user.status !== 'inactive',
+        ipAddress,
+      );
+    }
 
     if (!valid || !user) {
       throw new UnauthorizedException({
@@ -110,6 +123,44 @@ export class AuthService {
       });
     }
     return this.toAuthUserDto(user);
+  }
+
+  toLoginActivityDto(row: {
+    id: string;
+    userId: string;
+    success: boolean;
+    ipAddress: string | null;
+    createdAt: Date;
+  }): LoginActivityDto {
+    return {
+      id: row.id,
+      userId: row.userId,
+      success: row.success,
+      ipAddress: row.ipAddress,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  private async recordLoginActivity(
+    userId: string,
+    success: boolean,
+    ipAddress?: string | null,
+  ): Promise<void> {
+    await this.prisma.loginActivity.create({
+      data: {
+        userId,
+        success,
+        ipAddress: this.normalizeIp(ipAddress),
+      },
+    });
+  }
+
+  private normalizeIp(ipAddress?: string | null): string | null {
+    const trimmed = ipAddress?.trim();
+    if (!trimmed) {
+      return null;
+    }
+    return trimmed.length > 128 ? trimmed.slice(0, 128) : trimmed;
   }
 
   toAuthUserDto(user: AuthUserRow): AuthUserDto {

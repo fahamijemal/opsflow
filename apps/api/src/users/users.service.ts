@@ -7,6 +7,7 @@ import {
 import type {
   AuthUserDto,
   CreateUserRequest,
+  LoginActivityDto,
   PaginatedMeta,
   RoleCode,
   UpdateMeRequest,
@@ -50,6 +51,27 @@ export class UsersService {
   async getById(id: string): Promise<AuthUserDto> {
     const user = await this.findUser(id);
     return this.authService.toAuthUserDto(user);
+  }
+
+  async listLoginActivity(
+    userId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<{ data: LoginActivityDto[]; meta: PaginatedMeta }> {
+    await this.findUser(userId);
+    const [total, rows] = await Promise.all([
+      this.prisma.loginActivity.count({ where: { userId } }),
+      this.prisma.loginActivity.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+    return {
+      data: rows.map((row) => this.authService.toLoginActivityDto(row)),
+      meta: { page, pageSize, total },
+    };
   }
 
   async create(

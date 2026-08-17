@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BadRequestException, HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { AuthService } from '../foundation/auth/auth.service';
 
@@ -25,6 +25,14 @@ function createService() {
     passwordHash: string;
     createdAt: Date;
     updatedAt: Date;
+  }> = [];
+
+  const activities: Array<{
+    id: string;
+    userId: string;
+    success: boolean;
+    ipAddress: string | null;
+    createdAt: Date;
   }> = [];
 
   const prisma = {
@@ -66,6 +74,23 @@ function createService() {
         return row;
       },
     },
+    loginActivity: {
+      count: async ({ where }: { where: { userId: string } }) =>
+        activities.filter((a) => a.userId === where.userId).length,
+      findMany: async ({
+        where,
+        skip,
+        take,
+      }: {
+        where: { userId: string };
+        skip: number;
+        take: number;
+      }) =>
+        activities
+          .filter((a) => a.userId === where.userId)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+          .slice(skip, skip + take),
+    },
   };
 
   const authService = {
@@ -81,6 +106,13 @@ function createService() {
       permissions: [],
       isPlatformAdmin: user.isPlatformAdmin,
     }),
+    toLoginActivityDto: (row: (typeof activities)[number]) => ({
+      id: row.id,
+      userId: row.userId,
+      success: row.success,
+      ipAddress: row.ipAddress,
+      createdAt: row.createdAt.toISOString(),
+    }),
   } as unknown as AuthService;
 
   const auditService = { record: async () => undefined };
@@ -90,7 +122,7 @@ function createService() {
     authService,
     auditService as never,
   );
-  return { service, users };
+  return { service, users, activities };
 }
 
 describe('UsersService', () => {
@@ -204,6 +236,46 @@ describe('UsersService', () => {
         assert.equal(errorPayload(err).code, 'VALIDATION_ERROR');
         return true;
       },
+    );
+  });
+
+  it('lists login activity newest-first and 404s unknown users', async () => {
+    const { service, activities } = createService();
+    const created = await service.create(ACTOR, {
+      email: 'login@dev.local',
+      password: 'password1',
+      displayName: 'Login User',
+    });
+    activities.push(
+      {
+        id: 'a1',
+        userId: created.id,
+        success: true,
+        ipAddress: '203.0.113.10',
+        createdAt: new Date('2026-08-14T10:00:00.000Z'),
+      },
+      {
+        id: 'a2',
+        userId: created.id,
+        success: false,
+        ipAddress: '198.51.100.7',
+        createdAt: new Date('2026-08-14T11:00:00.000Z'),
+      },
+    );
+    const listed = await service.listLoginActivity(created.id, 1, 20);
+    assert.equal(listed.meta.total, 2);
+    assert.equal(listed.data[0]?.id, 'a2');
+    assert.equal(listed.data[0]?.success, false);
+    assert.equal(listed.data[1]?.success, true);
+
+    await assert.rejects(
+      () =>
+        service.listLoginActivity(
+          '99999999-9999-4999-8999-999999999999',
+          1,
+          20,
+        ),
+      (err: unknown) => err instanceof NotFoundException,
     );
   });
 });

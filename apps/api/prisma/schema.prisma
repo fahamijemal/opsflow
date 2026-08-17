@@ -31,10 +31,25 @@ model User {
   notifications     Notification[]
   workflowTransitions WorkflowTransition[] @relation("WorkflowTransitionActor")
   comments            Comment[] @relation("CommentAuthor")
+  executiveNotes      ExecutiveNote[] @relation("ExecutiveNoteAuthor")
+  loginActivities     LoginActivity[]
 
   @@index([role])
   @@index([status])
   @@map("users")
+}
+
+model LoginActivity {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  success   Boolean
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("login_activities")
 }
 
 // --- Shared infrastructure (audit + file storage) ---
@@ -300,4 +315,20 @@ model WorkflowTransition {
 
   @@index([workflowInstanceId, createdAt(sort: Asc)])
   @@map("workflow_transitions")
+}
+
+// --- Module 7 — Executive Decision Support ---
+
+model ExecutiveNote {
+  id               String   @id @default(uuid()) @db.Uuid
+  linkedEntityType String   @map("linked_entity_type")
+  linkedEntityId   String   @map("linked_entity_id") @db.Uuid
+  authorId         String   @map("author_id") @db.Uuid
+  note             String
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  author User @relation("ExecutiveNoteAuthor", fields: [authorId], references: [id])
+
+  @@index([linkedEntityType, linkedEntityId, createdAt(sort: Desc)])
+  @@map("executive_notes")
 }

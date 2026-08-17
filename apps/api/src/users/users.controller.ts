@@ -64,6 +64,19 @@ export class UsersController {
     return { data };
   }
 
+  @Get(':id/login-activity')
+  async listLoginActivity(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('page') pageRaw?: string,
+    @Query('pageSize') pageSizeRaw?: string,
+  ) {
+    this.assertCanReadUser(user, id);
+    const page = Math.max(1, Number(pageRaw) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(pageSizeRaw) || 20));
+    return this.usersService.listLoginActivity(id, page, pageSize);
+  }
+
   @Get(':id')
   async getById(
     @CurrentUser() user: RequestUser,
