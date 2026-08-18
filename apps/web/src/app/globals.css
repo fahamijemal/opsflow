@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-sidebar-bg: #1a1a1a;
+  --color-sidebar-accent: #c5a059;
+  --color-page-bg: #f9f9f9;
+  --sidebar-width: 240px;
+}
+
+@layer base {
+  html,
+  body {
+    @apply m-0 min-h-full bg-opsflow-page-bg font-sans text-opsflow-text-primary antialiased;
+  }
+}
+
+@layer components {
+  .opsflow-input {
+    @apply w-full rounded-card border border-opsflow-border bg-opsflow-surface px-3 py-2.5 text-sm text-opsflow-text-primary outline-none transition;
+    @apply placeholder:text-opsflow-text-muted focus:border-opsflow-sidebar-accent focus:ring-1 focus:ring-opsflow-sidebar-accent;
+  }
+
+  .opsflow-btn-primary {
+    @apply inline-flex items-center justify-center rounded-card bg-opsflow-btn-primary-bg px-4 py-2.5 text-sm font-medium text-opsflow-btn-primary-text transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .opsflow-btn-gold {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-card bg-opsflow-sidebar-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-opsflow-sidebar-accent-hover disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  /* DS-WF-DETAIL Advance Stage: dark fill, gold label */
+  .opsflow-btn-advance {
+    @apply inline-flex items-center justify-center rounded-card bg-opsflow-btn-primary-bg px-4 py-2.5 text-sm font-medium text-opsflow-sidebar-accent transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .opsflow-btn-danger-outline {
+    @apply inline-flex items-center justify-center rounded-card border border-opsflow-danger bg-transparent px-4 py-2.5 text-sm font-medium text-opsflow-danger transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .opsflow-card {
+    @apply rounded-card border border-opsflow-border bg-opsflow-surface p-6 shadow-card;
+  }
+}
