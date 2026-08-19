@@ -20,6 +20,9 @@ type CommentThreadProps = {
   canWrite: boolean;
   enabled: boolean;
   currentUserId?: string;
+  /** Hide the section title when embedded in a parent card (e.g. workflow detail). */
+  hideTitle?: boolean;
+  className?: string;
 };
 
 type CommentsCache = { data: CommentDto[]; meta: PaginatedMeta };
@@ -41,6 +44,13 @@ function commentsQueryKey(entityType: LinkedEntityType, entityId: string) {
   return ['comments', entityType, entityId] as const;
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
+}
+
 export function CommentThread({
   entityType,
   entityId,
@@ -48,6 +58,8 @@ export function CommentThread({
   canWrite,
   enabled,
   currentUserId,
+  hideTitle = false,
+  className = '',
 }: CommentThreadProps) {
   const queryClient = useQueryClient();
   const [body, setBody] = useState('');
@@ -182,60 +194,80 @@ export function CommentThread({
   };
 
   return (
-    <section style={{ marginTop: '2rem' }}>
-      <h2 style={{ fontSize: '1.2rem' }}>Comments</h2>
+    <section className={className || (hideTitle ? undefined : 'mt-8')}>
+      {!hideTitle ? (
+        <h2 className="mb-3 text-base font-semibold text-opsflow-text-primary">
+          Comments
+        </h2>
+      ) : null}
       <PresenceIndicator viewers={viewers} currentUserId={currentUserId} />
-      {listQuery.isLoading ? <p>Loading comments…</p> : null}
+      {listQuery.isLoading ? (
+        <p className="text-sm text-opsflow-text-secondary">Loading comments…</p>
+      ) : null}
       {listQuery.isError ? (
-        <p role="alert" style={{ color: '#8b1e1e' }}>
+        <p role="alert" className="text-sm text-opsflow-danger">
           Failed to load comments.
         </p>
       ) : null}
       {comments.length === 0 && !listQuery.isLoading ? (
-        <p style={{ opacity: 0.8 }}>No comments yet.</p>
+        <p className="mb-4 text-sm text-opsflow-text-muted">No comments yet.</p>
       ) : (
-        <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 1rem' }}>
+        <ul className="mb-4 list-none space-y-0 p-0">
           {comments.map((c) => (
             <li
               key={c.id}
-              style={{ borderBottom: '1px solid #eee', padding: '0.85rem 0' }}
+              className="flex gap-3 border-b border-opsflow-border py-3 last:border-0"
             >
-              <div style={{ fontWeight: 600 }}>{c.authorName}</div>
-              <div style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}>{c.body}</div>
-              <div style={{ opacity: 0.7, marginTop: 4, fontSize: '0.9rem' }}>
-                {new Date(c.createdAt).toLocaleString()}
+              <span
+                aria-hidden
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-opsflow-sidebar-bg text-xs font-semibold text-opsflow-sidebar-accent"
+              >
+                {initials(c.authorName)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="font-medium text-opsflow-text-primary">
+                    {c.authorName}
+                  </span>
+                  <span className="text-xs text-opsflow-text-muted">
+                    {new Date(c.createdAt).toLocaleString()}
+                  </span>
+                </div>
+                <div className="mt-1 whitespace-pre-wrap text-sm text-opsflow-text-secondary">
+                  {c.body}
+                </div>
               </div>
             </li>
           ))}
         </ul>
       )}
       {canWrite ? (
-        <form
-          onSubmit={onSubmit}
-          style={{ display: 'grid', gap: '0.75rem', maxWidth: 560 }}
-        >
-          <label>
-            Add comment
+        <form onSubmit={onSubmit} className="grid gap-3">
+          <label className="grid gap-1 text-sm font-medium">
+            <span className="sr-only">Add a comment</span>
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
               rows={3}
               maxLength={5000}
-              style={{ display: 'block', width: '100%', marginTop: 4 }}
+              placeholder="Add a comment…"
+              className="opsflow-input"
             />
           </label>
           {formError ? (
-            <p role="alert" style={{ color: '#8b1e1e', margin: 0 }}>
+            <p role="alert" className="m-0 text-sm text-opsflow-danger">
               {formError}
             </p>
           ) : null}
-          <button
-            type="submit"
-            disabled={createMutation.isPending}
-            style={{ width: 'fit-content', cursor: 'pointer' }}
-          >
-            {createMutation.isPending ? 'Posting…' : 'Post comment'}
-          </button>
+          <div>
+            <button
+              type="submit"
+              disabled={createMutation.isPending}
+              className="opsflow-btn-primary"
+            >
+              {createMutation.isPending ? 'Posting…' : 'Post'}
+            </button>
+          </div>
         </form>
       ) : null}
     </section>

@@ -29,7 +29,7 @@ describe('DocumentVersionsTable', () => {
     const html = renderToString(
       createElement(DocumentVersionsTable, { rows: versions }),
     );
-    assert.match(html, />2</);
-    assert.match(html, />1</);
+    assert.match(html, /v2/);
+    assert.match(html, /v1/);
   });
 });

@@ -8,6 +8,14 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
+import Link from 'next/link';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import {
+  DataTableShell,
+  dataTableCellClassName,
+  dataTableClassName,
+  dataTableHeadClassName,
+} from '@/components/ui/DataTable';
 
 const columnHelper = createColumnHelper<PropertyDto>();
 
@@ -29,6 +37,7 @@ type Props = {
   onEdit: (row: PropertyDto) => void;
   onArchive: (row: PropertyDto) => void;
   archivingId: string | null;
+  footer?: React.ReactNode;
 };
 
 function SortHeader({
@@ -49,13 +58,7 @@ function SortHeader({
     <button
       type="button"
       onClick={() => onSort(field)}
-      style={{
-        background: 'none',
-        border: 'none',
-        padding: 0,
-        cursor: 'pointer',
-        fontWeight: 600,
-      }}
+      className="cursor-pointer border-0 bg-transparent p-0 font-semibold uppercase tracking-wide text-opsflow-text-secondary"
     >
       {label}
       {active ? (order === 'asc' ? ' ↑' : ' ↓') : ''}
@@ -73,6 +76,7 @@ export function PropertiesTable({
   onEdit,
   onArchive,
   archivingId,
+  footer,
 }: Props) {
   const columns = [
     columnHelper.accessor('name', {
@@ -80,18 +84,18 @@ export function PropertiesTable({
         <SortHeader label="Name" field="name" sort={sort} order={order} onSort={onSort} />
       ),
       cell: (info) => (
-        <a href={`/properties/${info.row.original.id}`}>{info.getValue()}</a>
+        <Link
+          href={`/properties/${info.row.original.id}`}
+          className="font-medium text-opsflow-text-primary hover:text-opsflow-sidebar-accent"
+        >
+          {info.getValue()}
+        </Link>
       ),
     }),
     columnHelper.accessor('address', { header: 'Address' }),
     columnHelper.accessor('type', {
       header: () => (
         <SortHeader label="Type" field="type" sort={sort} order={order} onSort={onSort} />
-      ),
-    }),
-    columnHelper.accessor('size', {
-      header: () => (
-        <SortHeader label="Size" field="size" sort={sort} order={order} onSort={onSort} />
       ),
     }),
     columnHelper.accessor('status', {
@@ -104,18 +108,7 @@ export function PropertiesTable({
           onSort={onSort}
         />
       ),
-    }),
-    columnHelper.accessor('updatedAt', {
-      header: () => (
-        <SortHeader
-          label="Updated"
-          field="updatedAt"
-          sort={sort}
-          order={order}
-          onSort={onSort}
-        />
-      ),
-      cell: (info) => new Date(info.getValue()).toLocaleString(),
+      cell: (info) => <StatusBadge status={info.getValue()} />,
     }),
     columnHelper.display({
       id: 'actions',
@@ -123,9 +116,13 @@ export function PropertiesTable({
       cell: (info) => {
         const row = info.row.original;
         return (
-          <span style={{ display: 'inline-flex', gap: '0.5rem' }}>
+          <span className="inline-flex gap-2">
             {canWrite ? (
-              <button type="button" onClick={() => onEdit(row)}>
+              <button
+                type="button"
+                className="text-sm text-opsflow-sidebar-accent hover:underline"
+                onClick={() => onEdit(row)}
+              >
                 Edit
               </button>
             ) : null}
@@ -133,6 +130,7 @@ export function PropertiesTable({
               <button
                 type="button"
                 disabled={archivingId === row.id}
+                className="text-sm text-opsflow-danger hover:underline disabled:opacity-50"
                 onClick={() => onArchive(row)}
               >
                 {archivingId === row.id ? 'Archiving…' : 'Archive'}
@@ -152,45 +150,34 @@ export function PropertiesTable({
   });
 
   return (
-    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-      <thead>
-        {table.getHeaderGroups().map((group) => (
-          <tr key={group.id}>
-            {group.headers.map((header) => (
-              <th
-                key={header.id}
-                style={{
-                  textAlign: 'left',
-                  borderBottom: '1px solid #ddd',
-                  padding: '0.5rem 0.4rem',
-                }}
-              >
-                {flexRender(
-                  header.column.columnDef.header,
-                  header.getContext(),
-                )}
-              </th>
-            ))}
-          </tr>
-        ))}
-      </thead>
-      <tbody>
-        {table.getRowModel().rows.map((row) => (
-          <tr key={row.id}>
-            {row.getVisibleCells().map((cell) => (
-              <td
-                key={cell.id}
-                style={{
-                  borderBottom: '1px solid #eee',
-                  padding: '0.65rem 0.4rem',
-                }}
-              >
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTableShell footer={footer}>
+      <table className={dataTableClassName}>
+        <thead>
+          {table.getHeaderGroups().map((group) => (
+            <tr key={group.id}>
+              {group.headers.map((header) => (
+                <th key={header.id} className={dataTableHeadClassName}>
+                  {flexRender(
+                    header.column.columnDef.header,
+                    header.getContext(),
+                  )}
+                </th>
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map((row) => (
+            <tr key={row.id} className="hover:bg-opsflow-page-bg/80">
+              {row.getVisibleCells().map((cell) => (
+                <td key={cell.id} className={dataTableCellClassName}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </DataTableShell>
   );
 }

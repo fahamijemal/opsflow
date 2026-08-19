@@ -3,11 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AuthUserDto, FileObjectDto } from '@opsflow/shared';
 import { API_PATHS, FILE_MAX_BYTES } from '@opsflow/shared';
-import { useEffect, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useState, type FormEvent } from 'react';
 import { ApiError, apiFetch, apiFetchPaginated } from '@/lib/api';
-import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { getAccessToken } from '@/lib/auth-token';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { TablePaginationBar } from '@/components/ui/TablePagination';
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -16,43 +16,25 @@ function formatBytes(n: number): string {
 }
 
 export default function FilesPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const [hasToken, setHasToken] = useState<boolean | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setHasToken(!!getAccessToken());
-  }, []);
-
-  useEffect(() => {
-    if (hasToken === false) {
-      router.replace('/login');
-    }
-  }, [hasToken, router]);
+  const [showUpload, setShowUpload] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
-    enabled: hasToken === true,
+    enabled: typeof window !== 'undefined' && !!getAccessToken(),
     queryFn: () => apiFetch<AuthUserDto>(API_PATHS.authMe),
   });
-
-  useEffect(() => {
-    if (meQuery.isError) {
-      clearAccessToken();
-      router.replace('/login');
-    }
-  }, [meQuery.isError, router]);
 
   const canWrite = meQuery.data?.permissions.includes('files:write') ?? false;
   const canRead = meQuery.data?.permissions.includes('files:read') ?? false;
 
   const filesQuery = useQuery({
     queryKey: ['files', { page, pageSize }],
-    enabled: hasToken === true && !!meQuery.data && canRead,
+    enabled: !!meQuery.data && canRead,
     queryFn: () =>
       apiFetchPaginated<FileObjectDto>(
         `${API_PATHS.files}?page=${page}&pageSize=${pageSize}`,
@@ -88,6 +70,7 @@ export default function FilesPage() {
     onSuccess: async () => {
       setFile(null);
       setFormError(null);
+      setShowUpload(false);
       await queryClient.invalidateQueries({ queryKey: ['files'] });
     },
     onError: (err: unknown) => {
@@ -147,21 +130,18 @@ export default function FilesPage() {
     URL.revokeObjectURL(url);
   }
 
-  if (hasToken !== true || meQuery.isLoading || !meQuery.data) {
-    return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 720, margin: '0 auto' }}>
-        <p>Loading…</p>
-      </main>
-    );
+  if (!meQuery.data) {
+    return <p className="text-opsflow-text-secondary">Loading…</p>;
   }
 
   if (!canRead) {
     return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 720, margin: '0 auto' }}>
-        <h1>Files</h1>
-        <p role="alert">You do not have permission to view files.</p>
-        <Link href="/">Home</Link>
-      </main>
+      <div>
+        <PageHeader title="Files" />
+        <p role="alert" className="text-opsflow-danger">
+          You do not have permission to view files.
+        </p>
+      </div>
     );
   }
 
@@ -169,73 +149,101 @@ export default function FilesPage() {
   const meta = filesQuery.data?.meta;
 
   return (
-    <main style={{ padding: '3rem 1.5rem', maxWidth: 720, margin: '0 auto' }}>
-      <p style={{ letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.7 }}>
-        OpsFlow
-      </p>
-      <h1 style={{ fontSize: '1.75rem', margin: '0.5rem 0 0.25rem' }}>Files</h1>
-      <p style={{ marginBottom: '1.5rem' }}>
-        <Link href="/">Home</Link>
-      </p>
+    <div>
+      <PageHeader
+        title="Files"
+        subtitle="Raw file objects stored by the platform."
+        actions={
+          canWrite ? (
+            <button
+              type="button"
+              className="opsflow-btn-gold"
+              onClick={() => setShowUpload(true)}
+            >
+              + Upload
+            </button>
+          ) : null
+        }
+      />
 
-      {canWrite ? (
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '1.25rem', marginBottom: '0.75rem' }}>Upload</h2>
-          <form onSubmit={onSubmit} style={{ display: 'grid', gap: '0.75rem' }}>
+      {showUpload && canWrite ? (
+        <section className="opsflow-card mb-6">
+          <h2 className="mb-4 text-base font-semibold">Upload</h2>
+          <form onSubmit={onSubmit} className="grid max-w-xl gap-3">
             <input
               type="file"
+              className="text-sm"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
             {formError ? (
-              <p role="alert" style={{ color: '#8b1e1e', margin: 0 }}>
+              <p role="alert" className="m-0 text-sm text-opsflow-danger">
                 {formError}
               </p>
             ) : null}
-            <button
-              type="submit"
-              disabled={uploadMutation.isPending}
-              style={{ padding: '0.6rem 1rem', cursor: 'pointer', width: 'fit-content' }}
-            >
-              {uploadMutation.isPending ? 'Uploading…' : 'Upload'}
-            </button>
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={uploadMutation.isPending}
+                className="opsflow-btn-primary"
+              >
+                {uploadMutation.isPending ? 'Uploading…' : 'Upload'}
+              </button>
+              <button
+                type="button"
+                className="text-sm text-opsflow-text-secondary hover:underline"
+                onClick={() => {
+                  setShowUpload(false);
+                  setFormError(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
           </form>
         </section>
       ) : null}
 
-      {filesQuery.isLoading ? <p>Loading files…</p> : null}
+      {formError && !showUpload ? (
+        <p role="alert" className="mb-4 text-sm text-opsflow-danger">
+          {formError}
+        </p>
+      ) : null}
+
+      {filesQuery.isLoading ? (
+        <p className="text-opsflow-text-secondary">Loading files…</p>
+      ) : null}
       {filesQuery.isError ? (
-        <p role="alert">Failed to load files.</p>
+        <p role="alert" className="text-opsflow-danger">
+          Failed to load files.
+        </p>
       ) : (
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <ul className="opsflow-card m-0 list-none space-y-0 p-0 px-6 py-2">
           {files.map((f) => (
             <li
               key={f.id}
-              style={{
-                padding: '0.85rem 0',
-                borderBottom: '1px solid #ddd',
-                display: 'grid',
-                gap: 6,
-              }}
+              className="flex flex-wrap items-start justify-between gap-3 border-b border-opsflow-border py-3 last:border-0"
             >
-              <strong>{f.originalFilename}</strong>
-              <span style={{ fontSize: '0.9rem', opacity: 0.8 }}>
-                {f.contentType} · {formatBytes(f.sizeBytes)} ·{' '}
-                {new Date(f.createdAt).toLocaleString()}
-              </span>
-              <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <div>
+                <div className="font-medium">{f.originalFilename}</div>
+                <div className="mt-1 text-sm text-opsflow-text-secondary">
+                  {f.contentType} · {formatBytes(f.sizeBytes)} ·{' '}
+                  {new Date(f.createdAt).toLocaleString()}
+                </div>
+              </div>
+              <div className="flex gap-3 text-sm">
                 <button
                   type="button"
+                  className="text-opsflow-sidebar-accent hover:underline"
                   onClick={() => onDownload(f.id, f.originalFilename)}
-                  style={{ cursor: 'pointer' }}
                 >
                   Download
                 </button>
                 {canWrite ? (
                   <button
                     type="button"
+                    className="text-opsflow-danger hover:underline disabled:opacity-50"
                     onClick={() => deleteMutation.mutate(f.id)}
                     disabled={deleteMutation.isPending}
-                    style={{ cursor: 'pointer' }}
                   >
                     Delete
                   </button>
@@ -244,32 +252,22 @@ export default function FilesPage() {
             </li>
           ))}
           {files.length === 0 && !filesQuery.isLoading ? (
-            <li style={{ opacity: 0.75 }}>No files yet.</li>
+            <li className="py-4 text-sm text-opsflow-text-muted">
+              No files yet.
+            </li>
           ) : null}
         </ul>
       )}
 
-      {meta && meta.total > pageSize ? (
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem' }}>
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
-          <span>
-            Page {meta.page} · {meta.total} total
-          </span>
-          <button
-            type="button"
-            disabled={page * pageSize >= meta.total}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </button>
-        </div>
+      {meta ? (
+        <TablePaginationBar
+          page={page}
+          pageSize={pageSize}
+          total={meta.total}
+          rowCount={files.length}
+          onPageChange={setPage}
+        />
       ) : null}
-    </main>
+    </div>
   );
 }

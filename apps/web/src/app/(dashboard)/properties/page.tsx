@@ -3,11 +3,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AuthUserDto, PropertyDto, PropertyStatus } from '@opsflow/shared';
 import { API_PATHS, PROPERTY_STATUSES } from '@opsflow/shared';
-import { useEffect, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useState, type FormEvent } from 'react';
 import { ApiError, apiFetch, apiFetchPaginated } from '@/lib/api';
-import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { getAccessToken } from '@/lib/auth-token';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { TablePaginationFooter } from '@/components/ui/TablePagination';
 import {
   PropertiesTable,
   type PropertySortField,
@@ -30,50 +31,28 @@ const emptyForm: FormState = {
 };
 
 export default function PropertiesPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const [hasToken, setHasToken] = useState<boolean | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
 
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [type, setType] = useState('');
-  const [createdFrom, setCreatedFrom] = useState('');
-  const [createdTo, setCreatedTo] = useState('');
   const [appliedQ, setAppliedQ] = useState('');
   const [appliedStatus, setAppliedStatus] = useState('');
   const [appliedType, setAppliedType] = useState('');
-  const [appliedCreatedFrom, setAppliedCreatedFrom] = useState('');
-  const [appliedCreatedTo, setAppliedCreatedTo] = useState('');
   const [sort, setSort] = useState<PropertySortField>('createdAt');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
 
-  useEffect(() => {
-    setHasToken(!!getAccessToken());
-  }, []);
-
-  useEffect(() => {
-    if (hasToken === false) {
-      router.replace('/login');
-    }
-  }, [hasToken, router]);
-
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
-    enabled: hasToken === true,
+    enabled: typeof window !== 'undefined' && !!getAccessToken(),
     queryFn: () => apiFetch<AuthUserDto>(API_PATHS.authMe),
   });
-
-  useEffect(() => {
-    if (meQuery.isError) {
-      clearAccessToken();
-      router.replace('/login');
-    }
-  }, [meQuery.isError, router]);
 
   const canWrite =
     meQuery.data?.permissions.includes('properties:write') ?? false;
@@ -91,8 +70,6 @@ export default function PropertiesPage() {
         q: appliedQ,
         status: appliedStatus,
         type: appliedType,
-        createdFrom: appliedCreatedFrom,
-        createdTo: appliedCreatedTo,
         sort,
         order,
       },
@@ -108,8 +85,6 @@ export default function PropertiesPage() {
       if (appliedQ) params.set('q', appliedQ);
       if (appliedStatus) params.set('status', appliedStatus);
       if (appliedType) params.set('type', appliedType);
-      if (appliedCreatedFrom) params.set('createdFrom', appliedCreatedFrom);
-      if (appliedCreatedTo) params.set('createdTo', appliedCreatedTo);
       return apiFetchPaginated<PropertyDto>(
         `${API_PATHS.properties}?${params.toString()}`,
       );
@@ -144,6 +119,7 @@ export default function PropertiesPage() {
       setForm(emptyForm);
       setEditingId(null);
       setFormError(null);
+      setShowForm(false);
       await queryClient.invalidateQueries({ queryKey: ['properties'] });
     },
     onError: (err: unknown) => {
@@ -175,21 +151,15 @@ export default function PropertiesPage() {
     setAppliedQ(q.trim());
     setAppliedStatus(status);
     setAppliedType(type.trim());
-    setAppliedCreatedFrom(createdFrom);
-    setAppliedCreatedTo(createdTo);
   }
 
   function onClearFilters() {
     setQ('');
     setStatus('');
     setType('');
-    setCreatedFrom('');
-    setCreatedTo('');
     setAppliedQ('');
     setAppliedStatus('');
     setAppliedType('');
-    setAppliedCreatedFrom('');
-    setAppliedCreatedTo('');
     setPage(1);
   }
 
@@ -213,23 +183,21 @@ export default function PropertiesPage() {
       status: row.status,
     });
     setFormError(null);
+    setShowForm(true);
   }
 
-  if (hasToken !== true || meQuery.isLoading || !meQuery.data) {
-    return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 960, margin: '0 auto' }}>
-        <p>Loading…</p>
-      </main>
-    );
+  if (!meQuery.data) {
+    return <p className="text-opsflow-text-secondary">Loading…</p>;
   }
 
   if (!canRead) {
     return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 960, margin: '0 auto' }}>
-        <h1>Properties</h1>
-        <p role="alert">You do not have permission to view properties.</p>
-        <Link href="/">Home</Link>
-      </main>
+      <div>
+        <PageHeader title="Properties" />
+        <p role="alert" className="text-opsflow-danger">
+          You do not have permission to view properties.
+        </p>
+      </div>
     );
   }
 
@@ -237,67 +205,78 @@ export default function PropertiesPage() {
   const meta = listQuery.data?.meta;
 
   return (
-    <main style={{ padding: '3rem 1.5rem', maxWidth: 960, margin: '0 auto' }}>
-      <p style={{ letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.7 }}>
-        OpsFlow
-      </p>
-      <h1 style={{ fontSize: '1.75rem', margin: '0.5rem 0 0.25rem' }}>
-        Properties
-      </h1>
-      <p style={{ marginBottom: '1.5rem' }}>
-        <Link href="/">Home</Link>
-      </p>
+    <div>
+      <PageHeader
+        title="Properties"
+        actions={
+          canWrite ? (
+            <button
+              type="button"
+              className="opsflow-btn-gold"
+              onClick={() => {
+                setEditingId(null);
+                setForm(emptyForm);
+                setFormError(null);
+                setShowForm(true);
+              }}
+            >
+              + Add property
+            </button>
+          ) : null
+        }
+      />
 
-      {canWrite ? (
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '1.25rem', marginBottom: '0.75rem' }}>
+      {showForm && canWrite ? (
+        <section className="opsflow-card mb-6">
+          <h2 className="mb-4 text-base font-semibold">
             {editingId ? 'Edit property' : 'New property'}
           </h2>
-          <form onSubmit={onSubmit} style={{ display: 'grid', gap: '0.75rem' }}>
-            <label>
+          <form onSubmit={onSubmit} className="grid max-w-xl gap-3">
+            <label className="grid gap-1 text-sm font-medium">
               Name
               <input
+                className="opsflow-input"
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 required
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className="grid gap-1 text-sm font-medium">
               Address
               <input
+                className="opsflow-input"
                 value={form.address}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, address: e.target.value }))
                 }
                 required
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className="grid gap-1 text-sm font-medium">
               Type
               <input
+                className="opsflow-input"
                 value={form.type}
                 onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
                 required
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className="grid gap-1 text-sm font-medium">
               Size
               <input
+                className="opsflow-input"
                 type="number"
                 min="0.01"
                 step="any"
                 value={form.size}
                 onChange={(e) => setForm((f) => ({ ...f, size: e.target.value }))}
                 required
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
               />
             </label>
-            <label>
+            <label className="grid gap-1 text-sm font-medium">
               Status
               <select
+                className="opsflow-input"
                 value={form.status}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -305,7 +284,6 @@ export default function PropertiesPage() {
                     status: e.target.value as PropertyStatus,
                   }))
                 }
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
               >
                 {PROPERTY_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -315,15 +293,15 @@ export default function PropertiesPage() {
               </select>
             </label>
             {formError ? (
-              <p role="alert" style={{ color: '#8b1e1e', margin: 0 }}>
+              <p role="alert" className="m-0 text-sm text-opsflow-danger">
                 {formError}
               </p>
             ) : null}
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div className="flex gap-3">
               <button
                 type="submit"
                 disabled={saveMutation.isPending}
-                style={{ padding: '0.6rem 1rem', cursor: 'pointer' }}
+                className="opsflow-btn-primary"
               >
                 {saveMutation.isPending
                   ? 'Saving…'
@@ -331,50 +309,42 @@ export default function PropertiesPage() {
                     ? 'Save changes'
                     : 'Create property'}
               </button>
-              {editingId ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingId(null);
-                    setForm(emptyForm);
-                    setFormError(null);
-                  }}
-                >
-                  Cancel
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="text-sm text-opsflow-text-secondary hover:underline"
+                onClick={() => {
+                  setShowForm(false);
+                  setEditingId(null);
+                  setForm(emptyForm);
+                  setFormError(null);
+                }}
+              >
+                Cancel
+              </button>
             </div>
           </form>
         </section>
       ) : null}
 
-      <section>
-        <form
-          onSubmit={onFilter}
-          style={{
-            display: 'flex',
-            gap: '0.75rem',
-            marginBottom: '1rem',
-            flexWrap: 'wrap',
-            alignItems: 'end',
-          }}
-        >
-          <label>
-            Search name
+      <form onSubmit={onFilter}>
+        <FilterBar>
+          <label className="grid min-w-[200px] flex-1 gap-1 text-xs font-medium text-opsflow-text-secondary">
+            Search
             <input
+              className="opsflow-input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              style={{ display: 'block', marginTop: 4 }}
+              placeholder="Search properties…"
             />
           </label>
-          <label>
+          <label className="grid gap-1 text-xs font-medium text-opsflow-text-secondary">
             Status
             <select
+              className="opsflow-input"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              style={{ display: 'block', marginTop: 4 }}
             >
-              <option value="">Any</option>
+              <option value="">All</option>
               {PROPERTY_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -382,83 +352,67 @@ export default function PropertiesPage() {
               ))}
             </select>
           </label>
-          <label>
+          <label className="grid gap-1 text-xs font-medium text-opsflow-text-secondary">
             Type
             <input
+              className="opsflow-input"
               value={type}
               onChange={(e) => setType(e.target.value)}
-              style={{ display: 'block', marginTop: 4 }}
+              placeholder="Type"
             />
           </label>
-          <label>
-            Created from
-            <input
-              type="date"
-              value={createdFrom}
-              onChange={(e) => setCreatedFrom(e.target.value)}
-              style={{ display: 'block', marginTop: 4 }}
-            />
-          </label>
-          <label>
-            Created to
-            <input
-              type="date"
-              value={createdTo}
-              onChange={(e) => setCreatedTo(e.target.value)}
-              style={{ display: 'block', marginTop: 4 }}
-            />
-          </label>
-          <button type="submit" style={{ cursor: 'pointer' }}>
+          <button type="submit" className="opsflow-btn-primary">
             Apply
           </button>
-          <button type="button" onClick={onClearFilters} style={{ cursor: 'pointer' }}>
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="text-sm text-opsflow-text-secondary hover:underline"
+          >
             Clear
           </button>
-        </form>
+        </FilterBar>
+      </form>
 
-        {listQuery.isLoading ? <p>Loading properties…</p> : null}
-        {listQuery.isError ? (
-          <p role="alert">Failed to load properties.</p>
-        ) : rows.length === 0 && !listQuery.isLoading ? (
-          <p>No properties match these filters.</p>
-        ) : !listQuery.isLoading ? (
-          <PropertiesTable
-            rows={rows}
-            canWrite={canWrite}
-            canDelete={canDelete}
-            sort={sort}
-            order={order}
-            onSort={onSort}
-            onEdit={onEdit}
-            onArchive={(row) => archiveMutation.mutate(row.id)}
-            archivingId={
-              archiveMutation.isPending ? archiveMutation.variables ?? null : null
-            }
-          />
-        ) : null}
-      </section>
-
-      {meta && meta.total > pageSize ? (
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem' }}>
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
-          <span>
-            Page {meta.page} · {meta.total} total
-          </span>
-          <button
-            type="button"
-            disabled={page * pageSize >= meta.total}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </button>
-        </div>
+      {listQuery.isLoading ? (
+        <p className="text-opsflow-text-secondary">Loading properties…</p>
       ) : null}
-    </main>
+      {listQuery.isError ? (
+        <p role="alert" className="text-opsflow-danger">
+          Failed to load properties.
+        </p>
+      ) : null}
+      {!listQuery.isLoading && !listQuery.isError && rows.length === 0 ? (
+        <p className="text-opsflow-text-secondary">
+          No properties match these filters.
+        </p>
+      ) : null}
+      {!listQuery.isLoading && rows.length > 0 ? (
+        <PropertiesTable
+          rows={rows}
+          canWrite={canWrite}
+          canDelete={canDelete}
+          sort={sort}
+          order={order}
+          onSort={onSort}
+          onEdit={onEdit}
+          onArchive={(row) => archiveMutation.mutate(row.id)}
+          archivingId={
+            archiveMutation.isPending ? archiveMutation.variables ?? null : null
+          }
+          footer={
+            meta ? (
+              <TablePaginationFooter
+                page={page}
+                pageSize={pageSize}
+                total={meta.total}
+                rowCount={rows.length}
+                onPageChange={setPage}
+              />
+            ) : null
+          }
+        />
+      ) : null}
+    </div>
   );
 }

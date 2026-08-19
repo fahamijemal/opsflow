@@ -23,15 +23,7 @@ export function PresenceIndicator({
   return (
     <p
       aria-live="polite"
-      style={{
-        opacity: 0.85,
-        fontSize: '0.9rem',
-        margin: '0 0 0.75rem',
-        padding: '0.5rem 0.75rem',
-        background: '#f4f6f8',
-        borderRadius: 4,
-        width: 'fit-content',
-      }}
+      className="mb-3 w-fit rounded-card border border-opsflow-border bg-opsflow-page-bg px-3 py-2 text-sm text-opsflow-text-secondary"
     >
       {label}
     </p>

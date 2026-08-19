@@ -16,19 +16,20 @@ import {
   MAINTENANCE_PRIORITIES,
   MAINTENANCE_STATUSES,
 } from '@opsflow/shared';
-import { useEffect, useState, type FormEvent } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ApiError, apiFetch, apiFetchPaginated } from '@/lib/api';
-import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { getAccessToken } from '@/lib/auth-token';
 import { CommentThread } from '@/components/comment-thread';
+import { Breadcrumb } from '@/components/ui/Breadcrumb';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 export default function PropertyDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const [hasToken, setHasToken] = useState<boolean | null>(null);
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<MaintenancePriority>('Medium');
   const [formError, setFormError] = useState<string | null>(null);
@@ -36,29 +37,14 @@ export default function PropertyDetailPage() {
   const [startDate, setStartDate] = useState('');
   const [occNotes, setOccNotes] = useState('');
   const [occError, setOccError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setHasToken(!!getAccessToken());
-  }, []);
-
-  useEffect(() => {
-    if (hasToken === false) {
-      router.replace('/login');
-    }
-  }, [hasToken, router]);
+  const [showOccForm, setShowOccForm] = useState(false);
+  const [showMaintForm, setShowMaintForm] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
-    enabled: hasToken === true,
+    enabled: typeof window !== 'undefined' && !!getAccessToken(),
     queryFn: () => apiFetch<AuthUserDto>(API_PATHS.authMe),
   });
-
-  useEffect(() => {
-    if (meQuery.isError) {
-      clearAccessToken();
-      router.replace('/login');
-    }
-  }, [meQuery.isError, router]);
 
   const canRead =
     meQuery.data?.permissions.includes('properties:read') ?? false;
@@ -83,7 +69,7 @@ export default function PropertyDetailPage() {
 
   const clientsQuery = useQuery({
     queryKey: ['clients', { page: 1, pageSize: 100 }],
-    enabled: canWrite && canReadClients,
+    enabled: canWrite && canReadClients && showOccForm,
     queryFn: () =>
       apiFetchPaginated<ClientDto>(`${API_PATHS.clients}?page=1&pageSize=100`),
   });
@@ -92,14 +78,14 @@ export default function PropertyDetailPage() {
     queryKey: ['documents', { linkedEntityType: 'Property', linkedEntityId: id }],
     enabled: canReadDocuments && !!id,
     queryFn: () => {
-      const params = new URLSearchParams({
+      const q = new URLSearchParams({
         page: '1',
         pageSize: '50',
         linkedEntityType: 'Property',
         linkedEntityId: id,
       });
       return apiFetchPaginated<DocumentDto>(
-        `${API_PATHS.documents}?${params.toString()}`,
+        `${API_PATHS.documents}?${q.toString()}`,
       );
     },
   });
@@ -114,6 +100,7 @@ export default function PropertyDetailPage() {
       setDescription('');
       setPriority('Medium');
       setFormError(null);
+      setShowMaintForm(false);
       await queryClient.invalidateQueries({ queryKey: ['properties', id] });
       await queryClient.invalidateQueries({ queryKey: ['properties'] });
     },
@@ -156,6 +143,7 @@ export default function PropertyDetailPage() {
       setStartDate('');
       setOccNotes('');
       setOccError(null);
+      setShowOccForm(false);
       await queryClient.invalidateQueries({ queryKey: ['properties', id] });
       await queryClient.invalidateQueries({ queryKey: ['properties'] });
     },
@@ -178,32 +166,24 @@ export default function PropertyDetailPage() {
     },
   });
 
-  function onCreate(e: FormEvent) {
-    e.preventDefault();
-    setFormError(null);
-    createMutation.mutate();
-  }
-
-  function onCreateOcc(e: FormEvent) {
-    e.preventDefault();
-    setOccError(null);
-    createOccMutation.mutate();
-  }
-
-  if (hasToken !== true || meQuery.isLoading || !meQuery.data) {
-    return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 880, margin: '0 auto' }}>
-        <p>Loading…</p>
-      </main>
-    );
+  if (!meQuery.data) {
+    return <p className="text-opsflow-text-secondary">Loading…</p>;
   }
 
   if (!canRead) {
     return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 880, margin: '0 auto' }}>
-        <p role="alert">You do not have permission to view this property.</p>
-        <Link href="/properties">Back</Link>
-      </main>
+      <div>
+        <PageHeader title="Property" />
+        <p role="alert" className="text-opsflow-danger">
+          You do not have permission to view this property.
+        </p>
+        <Link
+          href="/properties"
+          className="mt-3 inline-block text-sm text-opsflow-sidebar-accent hover:underline"
+        >
+          Back
+        </Link>
+      </div>
     );
   }
 
@@ -214,42 +194,78 @@ export default function PropertyDetailPage() {
   const linkedDocs = documentsQuery.data?.data ?? [];
 
   return (
-    <main style={{ padding: '3rem 1.5rem', maxWidth: 880, margin: '0 auto' }}>
-      <p>
-        <Link href="/properties">← Properties</Link>
-      </p>
-      {propertyQuery.isLoading ? <p>Loading property…</p> : null}
-      {propertyQuery.isError ? (
-        <p role="alert">Failed to load property.</p>
+    <div>
+      <Breadcrumb
+        items={[
+          { label: 'Properties', href: '/properties' },
+          { label: property?.name ?? 'Detail' },
+        ]}
+      />
+
+      {propertyQuery.isLoading ? (
+        <p className="text-opsflow-text-secondary">Loading property…</p>
       ) : null}
+      {propertyQuery.isError ? (
+        <p role="alert" className="text-opsflow-danger">
+          Failed to load property.
+        </p>
+      ) : null}
+
       {property ? (
         <>
-          <h1 style={{ fontSize: '1.75rem', margin: '0.75rem 0 0.25rem' }}>
-            {property.name}
-          </h1>
-          <p style={{ marginBottom: '0.25rem' }}>{property.address}</p>
-          <p style={{ opacity: 0.8, marginBottom: '1.5rem' }}>
-            {property.type} · size {property.size} ·{' '}
-            <strong>{property.status}</strong>
+          <PageHeader
+            title={property.name}
+            subtitle={`${property.address} | ${property.type}`}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={property.status} />
+                {canWrite && !property.archivedAt ? (
+                  <button
+                    type="button"
+                    className="opsflow-btn-gold"
+                    onClick={() => setShowOccForm(true)}
+                  >
+                    + Occupancy
+                  </button>
+                ) : null}
+                {canCreateMaint && !property.archivedAt ? (
+                  <button
+                    type="button"
+                    className="opsflow-btn-primary"
+                    onClick={() => setShowMaintForm(true)}
+                  >
+                    + Maintenance
+                  </button>
+                ) : null}
+              </div>
+            }
+          />
+
+          <p className="mb-6 text-sm text-opsflow-text-secondary">
+            Size {property.size}
             {property.statusBeforeMaintenance
-              ? ` (was ${property.statusBeforeMaintenance})`
+              ? ` · was ${property.statusBeforeMaintenance}`
               : ''}
           </p>
 
-          {canWrite && !property.archivedAt ? (
-            <section style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.2rem' }}>New occupancy</h2>
+          {showOccForm && canWrite && !property.archivedAt ? (
+            <section className="opsflow-card mb-6">
+              <h2 className="mb-4 text-base font-semibold">New occupancy</h2>
               <form
-                onSubmit={onCreateOcc}
-                style={{ display: 'grid', gap: '0.75rem', maxWidth: 480 }}
+                onSubmit={(e: FormEvent) => {
+                  e.preventDefault();
+                  setOccError(null);
+                  createOccMutation.mutate();
+                }}
+                className="grid max-w-xl gap-3"
               >
-                <label>
+                <label className="grid gap-1 text-sm font-medium">
                   Client
                   <select
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
                     required
-                    style={{ display: 'block', width: '100%', marginTop: 4 }}
+                    className="opsflow-input"
                   >
                     <option value="">Select client…</option>
                     {clients.map((c) => (
@@ -259,73 +275,85 @@ export default function PropertyDetailPage() {
                     ))}
                   </select>
                 </label>
-                <label>
+                <label className="grid gap-1 text-sm font-medium">
                   Start date
                   <input
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     required
-                    style={{ display: 'block', width: '100%', marginTop: 4 }}
+                    className="opsflow-input"
                   />
                 </label>
-                <label>
+                <label className="grid gap-1 text-sm font-medium">
                   Notes
                   <input
                     value={occNotes}
                     onChange={(e) => setOccNotes(e.target.value)}
-                    style={{ display: 'block', width: '100%', marginTop: 4 }}
+                    className="opsflow-input"
                   />
                 </label>
                 {occError ? (
-                  <p role="alert" style={{ color: '#8b1e1e', margin: 0 }}>
+                  <p role="alert" className="m-0 text-sm text-opsflow-danger">
                     {occError}
                   </p>
                 ) : null}
-                <button
-                  type="submit"
-                  disabled={createOccMutation.isPending}
-                  style={{ width: 'fit-content', cursor: 'pointer' }}
-                >
-                  {createOccMutation.isPending ? 'Saving…' : 'Start occupancy'}
-                </button>
+                <div className="flex gap-3">
+                  <button
+                    type="submit"
+                    disabled={createOccMutation.isPending}
+                    className="opsflow-btn-primary"
+                  >
+                    {createOccMutation.isPending ? 'Saving…' : 'Start occupancy'}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-sm text-opsflow-text-secondary hover:underline"
+                    onClick={() => setShowOccForm(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </form>
             </section>
           ) : null}
 
-          <section style={{ marginBottom: '2rem' }}>
-            <h2 style={{ fontSize: '1.2rem' }}>Occupancy history</h2>
+          <section className="opsflow-card mb-6">
+            <h2 className="mb-4 text-base font-semibold">Linked clients</h2>
             {occupancy.length === 0 ? (
-              <p>No occupancy records yet.</p>
+              <p className="text-sm text-opsflow-text-muted">
+                No occupancy records yet.
+              </p>
             ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              <ul className="m-0 list-none space-y-0 p-0">
                 {occupancy.map((row) => (
                   <li
                     key={row.id}
-                    style={{
-                      borderBottom: '1px solid #eee',
-                      padding: '0.85rem 0',
-                    }}
+                    className="flex flex-wrap items-start justify-between gap-3 border-b border-opsflow-border py-3 last:border-0"
                   >
-                    <div style={{ fontWeight: 600 }}>
-                      {canReadClients ? (
-                        <Link href={`/clients/${row.clientId}`}>
-                          {row.clientName}
-                        </Link>
-                      ) : (
-                        row.clientName
-                      )}{' '}
-                      · {row.clientEmail}
-                    </div>
-                    <div style={{ opacity: 0.8, marginTop: 4 }}>
-                      {row.startDate}
-                      {row.endDate ? ` → ${row.endDate}` : ' → present'}
-                      {row.notes ? ` · ${row.notes}` : ''}
+                    <div>
+                      <div className="font-medium">
+                        {canReadClients ? (
+                          <Link
+                            href={`/clients/${row.clientId}`}
+                            className="hover:text-opsflow-sidebar-accent"
+                          >
+                            {row.clientName}
+                          </Link>
+                        ) : (
+                          row.clientName
+                        )}
+                      </div>
+                      <div className="mt-1 text-sm text-opsflow-text-secondary">
+                        {row.clientEmail} · {row.startDate}
+                        {row.endDate ? ` → ${row.endDate}` : ' → present'}
+                        {row.notes ? ` · ${row.notes}` : ''}
+                      </div>
                     </div>
                     {canWrite && !row.endDate ? (
                       <button
                         type="button"
-                        style={{ marginTop: 8, cursor: 'pointer' }}
+                        className="text-sm text-opsflow-danger hover:underline disabled:opacity-50"
                         disabled={endOccMutation.isPending}
                         onClick={() => endOccMutation.mutate(row.id)}
                       >
@@ -338,31 +366,37 @@ export default function PropertyDetailPage() {
             )}
           </section>
 
-          {canCreateMaint && !property.archivedAt ? (
-            <section style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.2rem' }}>New maintenance request</h2>
+          {showMaintForm && canCreateMaint && !property.archivedAt ? (
+            <section className="opsflow-card mb-6">
+              <h2 className="mb-4 text-base font-semibold">
+                New maintenance request
+              </h2>
               <form
-                onSubmit={onCreate}
-                style={{ display: 'grid', gap: '0.75rem', maxWidth: 480 }}
+                onSubmit={(e: FormEvent) => {
+                  e.preventDefault();
+                  setFormError(null);
+                  createMutation.mutate();
+                }}
+                className="grid max-w-xl gap-3"
               >
-                <label>
+                <label className="grid gap-1 text-sm font-medium">
                   Description
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     required
                     rows={3}
-                    style={{ display: 'block', width: '100%', marginTop: 4 }}
+                    className="opsflow-input"
                   />
                 </label>
-                <label>
+                <label className="grid gap-1 text-sm font-medium">
                   Priority
                   <select
                     value={priority}
                     onChange={(e) =>
                       setPriority(e.target.value as MaintenancePriority)
                     }
-                    style={{ display: 'block', width: '100%', marginTop: 4 }}
+                    className="opsflow-input"
                   >
                     {MAINTENANCE_PRIORITIES.map((p) => (
                       <option key={p} value={p}>
@@ -372,87 +406,59 @@ export default function PropertyDetailPage() {
                   </select>
                 </label>
                 {formError ? (
-                  <p role="alert" style={{ color: '#8b1e1e', margin: 0 }}>
+                  <p role="alert" className="m-0 text-sm text-opsflow-danger">
                     {formError}
                   </p>
                 ) : null}
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending}
-                  style={{ width: 'fit-content', cursor: 'pointer' }}
-                >
-                  {createMutation.isPending ? 'Creating…' : 'Create request'}
-                </button>
+                <div className="flex gap-3">
+                  <button
+                    type="submit"
+                    disabled={createMutation.isPending}
+                    className="opsflow-btn-primary"
+                  >
+                    {createMutation.isPending ? 'Creating…' : 'Create request'}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-sm text-opsflow-text-secondary hover:underline"
+                    onClick={() => setShowMaintForm(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </form>
             </section>
           ) : null}
 
-          {canReadDocuments ? (
-            <section style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.2rem' }}>Linked documents</h2>
-              {documentsQuery.isLoading ? <p>Loading documents…</p> : null}
-              {documentsQuery.isError ? (
-                <p role="alert">Failed to load documents.</p>
-              ) : null}
-              {!documentsQuery.isLoading && linkedDocs.length === 0 ? (
-                <p>No documents linked to this property.</p>
-              ) : null}
-              {linkedDocs.length > 0 ? (
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                  {linkedDocs.map((doc) => (
-                    <li
-                      key={doc.id}
-                      style={{
-                        borderBottom: '1px solid #eee',
-                        padding: '0.85rem 0',
-                      }}
-                    >
-                      <div style={{ fontWeight: 600 }}>
-                        <Link href={`/documents/${doc.id}`}>{doc.title}</Link>
-                      </div>
-                      <div style={{ opacity: 0.8, marginTop: 4 }}>
-                        {doc.category} · v{doc.version}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          ) : null}
-
-          <section>
-            <h2 style={{ fontSize: '1.2rem' }}>Maintenance requests</h2>
+          <section className="opsflow-card mb-6">
+            <h2 className="mb-4 text-base font-semibold">Maintenance requests</h2>
             {requests.length === 0 ? (
-              <p>No maintenance requests yet.</p>
+              <p className="text-sm text-opsflow-text-muted">
+                No maintenance requests yet.
+              </p>
             ) : (
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              <ul className="m-0 list-none space-y-0 p-0">
                 {requests.map((req) => (
                   <li
                     key={req.id}
-                    style={{
-                      borderBottom: '1px solid #eee',
-                      padding: '0.85rem 0',
-                    }}
+                    className="border-b border-opsflow-border py-3 last:border-0"
                   >
-                    <div style={{ fontWeight: 600 }}>{req.description}</div>
-                    <div style={{ opacity: 0.8, marginTop: 4 }}>
-                      {req.status} · {req.priority} ·{' '}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{req.description}</span>
+                      <StatusBadge status={req.status} />
+                    </div>
+                    <div className="mt-1 text-sm text-opsflow-text-secondary">
+                      {req.priority} ·{' '}
                       {new Date(req.createdAt).toLocaleString()}
                       {req.resolvedAt
                         ? ` · resolved ${new Date(req.resolvedAt).toLocaleString()}`
                         : ''}
                     </div>
                     {canWrite ? (
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: '0.5rem',
-                          marginTop: 8,
-                          flexWrap: 'wrap',
-                        }}
-                      >
+                      <div className="mt-2 flex flex-wrap gap-2">
                         <select
                           value={req.status}
+                          className="opsflow-input w-auto py-1.5"
                           onChange={(e) =>
                             updateMutation.mutate({
                               requestId: req.id,
@@ -468,6 +474,7 @@ export default function PropertyDetailPage() {
                         </select>
                         <select
                           value={req.priority}
+                          className="opsflow-input w-auto py-1.5"
                           onChange={(e) =>
                             updateMutation.mutate({
                               requestId: req.id,
@@ -489,16 +496,59 @@ export default function PropertyDetailPage() {
             )}
           </section>
 
-          <CommentThread
-            entityType="Property"
-            entityId={id}
-            canRead={canReadComments}
-            canWrite={canWriteComments}
-            enabled={!!propertyQuery.data}
-            currentUserId={meQuery.data?.id}
-          />
+          {canReadDocuments ? (
+            <section className="opsflow-card mb-6">
+              <h2 className="mb-4 text-base font-semibold">Linked documents</h2>
+              {documentsQuery.isLoading ? (
+                <p className="text-sm text-opsflow-text-secondary">
+                  Loading documents…
+                </p>
+              ) : null}
+              {documentsQuery.isError ? (
+                <p role="alert" className="text-sm text-opsflow-danger">
+                  Failed to load documents.
+                </p>
+              ) : null}
+              {!documentsQuery.isLoading && linkedDocs.length === 0 ? (
+                <p className="text-sm text-opsflow-text-muted">
+                  No documents linked to this property.
+                </p>
+              ) : null}
+              {linkedDocs.length > 0 ? (
+                <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+                  {linkedDocs.map((doc) => (
+                    <li
+                      key={doc.id}
+                      className="rounded-card border border-opsflow-border p-3"
+                    >
+                      <Link
+                        href={`/documents/${doc.id}`}
+                        className="font-medium hover:text-opsflow-sidebar-accent"
+                      >
+                        {doc.title}
+                      </Link>
+                      <div className="mt-1 text-sm text-opsflow-text-secondary">
+                        {doc.category} · v{doc.version}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section className="opsflow-card">
+            <CommentThread
+              entityType="Property"
+              entityId={id}
+              canRead={canReadComments}
+              canWrite={canWriteComments}
+              enabled={!!propertyQuery.data}
+              currentUserId={meQuery.data?.id}
+            />
+          </section>
         </>
       ) : null}
-    </main>
+    </div>
   );
 }

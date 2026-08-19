@@ -12,9 +12,17 @@ import type {
 import { API_PATHS } from '@opsflow/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ApiError, apiFetch, apiFetchPaginated } from '@/lib/api';
-import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { getAccessToken } from '@/lib/auth-token';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import {
+  DataTableShell,
+  dataTableCellClassName,
+  dataTableClassName,
+  dataTableHeadClassName,
+} from '@/components/ui/DataTable';
 
 const DEFAULT_STAGES = [
   {
@@ -43,7 +51,6 @@ const DEFAULT_STAGES = [
 export default function WorkflowsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [hasToken, setHasToken] = useState<boolean | null>(null);
   const [templateName, setTemplateName] = useState('Standard approval');
   const [templateId, setTemplateId] = useState('');
   const [linkType, setLinkType] = useState<'Property' | 'Client' | 'Document'>(
@@ -51,27 +58,13 @@ export default function WorkflowsPage() {
   );
   const [linkId, setLinkId] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setHasToken(!!getAccessToken());
-  }, []);
-
-  useEffect(() => {
-    if (hasToken === false) router.replace('/login');
-  }, [hasToken, router]);
+  const [showStart, setShowStart] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
-    enabled: hasToken === true,
+    enabled: typeof window !== 'undefined' && !!getAccessToken(),
     queryFn: () => apiFetch<AuthUserDto>(API_PATHS.authMe),
   });
-
-  useEffect(() => {
-    if (meQuery.isError) {
-      clearAccessToken();
-      router.replace('/login');
-    }
-  }, [meQuery.isError, router]);
 
   const canRead = meQuery.data?.permissions.includes('workflows:read') ?? false;
   const canTpl =
@@ -99,7 +92,7 @@ export default function WorkflowsPage() {
 
   const propertiesQuery = useQuery({
     queryKey: ['properties', { page: 1 }],
-    enabled: canStart,
+    enabled: canStart && showStart,
     queryFn: () =>
       apiFetchPaginated<PropertyDto>(
         `${API_PATHS.properties}?page=1&pageSize=50`,
@@ -107,13 +100,13 @@ export default function WorkflowsPage() {
   });
   const clientsQuery = useQuery({
     queryKey: ['clients', { page: 1 }],
-    enabled: canStart,
+    enabled: canStart && showStart,
     queryFn: () =>
       apiFetchPaginated<ClientDto>(`${API_PATHS.clients}?page=1&pageSize=50`),
   });
   const documentsQuery = useQuery({
     queryKey: ['documents', { page: 1 }],
-    enabled: canStart,
+    enabled: canStart && showStart,
     queryFn: () =>
       apiFetchPaginated<DocumentDto>(
         `${API_PATHS.documents}?page=1&pageSize=50`,
@@ -147,6 +140,7 @@ export default function WorkflowsPage() {
       }),
     onSuccess: async (data) => {
       setError(null);
+      setShowStart(false);
       await queryClient.invalidateQueries({ queryKey: ['workflow-instances'] });
       await queryClient.invalidateQueries({ queryKey: ['notifications'] });
       router.push(`/workflows/instances/${data.id}`);
@@ -156,30 +150,18 @@ export default function WorkflowsPage() {
     },
   });
 
-  function onCreateTpl(e: FormEvent) {
-    e.preventDefault();
-    createTpl.mutate();
-  }
-
-  function onStart(e: FormEvent) {
-    e.preventDefault();
-    startInst.mutate();
-  }
-
-  if (hasToken !== true || meQuery.isLoading || !meQuery.data) {
-    return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 920, margin: '0 auto' }}>
-        <p>Loading…</p>
-      </main>
-    );
+  if (!meQuery.data) {
+    return <p className="text-opsflow-text-secondary">Loading…</p>;
   }
 
   if (!canRead) {
     return (
-      <main style={{ padding: '3rem 1.5rem', maxWidth: 920, margin: '0 auto' }}>
-        <p role="alert">No permission to view workflows.</p>
-        <Link href="/">Home</Link>
-      </main>
+      <div>
+        <PageHeader title="Workflows" />
+        <p role="alert" className="text-opsflow-danger">
+          No permission to view workflows.
+        </p>
+      </div>
     );
   }
 
@@ -202,54 +184,45 @@ export default function WorkflowsPage() {
           }));
 
   return (
-    <main style={{ padding: '3rem 1.5rem', maxWidth: 920, margin: '0 auto' }}>
-      <p>
-        <Link href="/">← Home</Link>
-      </p>
-      <h1 style={{ fontSize: '1.75rem' }}>Workflows</h1>
+    <div>
+      <PageHeader
+        title="Workflows"
+        actions={
+          canStart ? (
+            <button
+              type="button"
+              className="opsflow-btn-gold"
+              onClick={() => setShowStart(true)}
+            >
+              + Start workflow
+            </button>
+          ) : null
+        }
+      />
+
       {error ? (
-        <p role="alert" style={{ color: '#8b1e1e' }}>
+        <p role="alert" className="mb-4 text-sm text-opsflow-danger">
           {error}
         </p>
       ) : null}
 
-      {canTpl ? (
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '1.2rem' }}>New template</h2>
+      {showStart && canStart ? (
+        <section className="opsflow-card mb-6">
+          <h2 className="mb-4 text-base font-semibold">Start instance</h2>
           <form
-            onSubmit={onCreateTpl}
-            style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              startInst.mutate();
+            }}
+            className="grid max-w-xl gap-3"
           >
-            <input
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              required
-              style={{ minWidth: 220 }}
-            />
-            <button type="submit" disabled={createTpl.isPending}>
-              {createTpl.isPending ? 'Creating…' : 'Create standard template'}
-            </button>
-          </form>
-          <p style={{ opacity: 0.7, fontSize: '0.9rem' }}>
-            Stages: Staff → Manager → Admin
-          </p>
-        </section>
-      ) : null}
-
-      {canStart ? (
-        <section style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontSize: '1.2rem' }}>Start instance</h2>
-          <form
-            onSubmit={onStart}
-            style={{ display: 'grid', gap: '0.75rem', maxWidth: 480 }}
-          >
-            <label>
+            <label className="grid gap-1 text-sm font-medium">
               Template
               <select
+                className="opsflow-input"
                 value={templateId}
                 onChange={(e) => setTemplateId(e.target.value)}
                 required
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
               >
                 <option value="">Select…</option>
                 {templates.map((t) => (
@@ -259,28 +232,29 @@ export default function WorkflowsPage() {
                 ))}
               </select>
             </label>
-            <label>
+            <label className="grid gap-1 text-sm font-medium">
               Linked entity type
               <select
+                className="opsflow-input"
                 value={linkType}
                 onChange={(e) => {
                   setLinkType(e.target.value as typeof linkType);
                   setLinkId('');
-                }}
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
+                }
+                }
               >
                 <option value="Property">Property</option>
                 <option value="Client">Client</option>
                 <option value="Document">Document</option>
               </select>
             </label>
-            <label>
+            <label className="grid gap-1 text-sm font-medium">
               Linked entity
               <select
+                className="opsflow-input"
                 value={linkId}
                 onChange={(e) => setLinkId(e.target.value)}
                 required
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
               >
                 <option value="">Select…</option>
                 {linkOptions.map((o) => (
@@ -290,39 +264,115 @@ export default function WorkflowsPage() {
                 ))}
               </select>
             </label>
-            <button type="submit" disabled={startInst.isPending}>
-              {startInst.isPending ? 'Starting…' : 'Start workflow'}
-            </button>
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={startInst.isPending}
+                className="opsflow-btn-primary"
+              >
+                {startInst.isPending ? 'Starting…' : 'Start workflow'}
+              </button>
+              <button
+                type="button"
+                className="text-sm text-opsflow-text-secondary hover:underline"
+                onClick={() => setShowStart(false)}
+              >
+                Cancel
+              </button>
+            </div>
           </form>
         </section>
       ) : null}
 
-      <section style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.2rem' }}>Templates</h2>
-        {templates.length === 0 ? <p>No templates yet.</p> : null}
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {templates.map((t) => (
-            <li key={t.id} style={{ padding: '0.5rem 0', borderBottom: '1px solid #eee' }}>
-              <strong>{t.name}</strong> · {t.stages.length} stages
-            </li>
-          ))}
-        </ul>
+      {canTpl ? (
+        <section className="opsflow-card mb-6">
+          <h2 className="mb-3 text-base font-semibold">New template</h2>
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              createTpl.mutate();
+            }}
+            className="flex flex-wrap gap-3"
+          >
+            <input
+              className="opsflow-input max-w-xs"
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              required
+            />
+            <button
+              type="submit"
+              disabled={createTpl.isPending}
+              className="opsflow-btn-primary"
+            >
+              {createTpl.isPending ? 'Creating…' : 'Create standard template'}
+            </button>
+          </form>
+          <p className="mt-2 text-xs text-opsflow-text-muted">
+            Stages: Staff → Manager → Admin
+          </p>
+        </section>
+      ) : null}
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-base font-semibold">Instances</h2>
+        {instances.length === 0 ? (
+          <p className="text-opsflow-text-secondary">No instances yet.</p>
+        ) : (
+          <DataTableShell>
+            <table className={dataTableClassName}>
+              <thead>
+                <tr>
+                  <th className={dataTableHeadClassName}>Template</th>
+                  <th className={dataTableHeadClassName}>Linked Entity</th>
+                  <th className={dataTableHeadClassName}>Current Stage</th>
+                  <th className={dataTableHeadClassName}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {instances.map((i) => (
+                  <tr key={i.id} className="hover:bg-opsflow-page-bg/80">
+                    <td className={dataTableCellClassName}>
+                      <Link
+                        href={`/workflows/instances/${i.id}`}
+                        className="font-medium hover:text-opsflow-sidebar-accent"
+                      >
+                        {i.templateName}
+                      </Link>
+                    </td>
+                    <td className={dataTableCellClassName}>{i.linkedEntityType}</td>
+                    <td className={dataTableCellClassName}>{i.currentStage}</td>
+                    <td className={dataTableCellClassName}>
+                      <StatusBadge status={i.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTableShell>
+        )}
       </section>
 
       <section>
-        <h2 style={{ fontSize: '1.2rem' }}>Instances</h2>
-        {instances.length === 0 ? <p>No instances yet.</p> : null}
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {instances.map((i) => (
-            <li key={i.id} style={{ padding: '0.65rem 0', borderBottom: '1px solid #eee' }}>
-              <Link href={`/workflows/instances/${i.id}`}>
-                {i.templateName}
-              </Link>{' '}
-              · {i.status} · stage {i.currentStage} · {i.linkedEntityType}
-            </li>
-          ))}
-        </ul>
+        <h2 className="mb-3 text-base font-semibold">Templates</h2>
+        {templates.length === 0 ? (
+          <p className="text-opsflow-text-secondary">No templates yet.</p>
+        ) : (
+          <ul className="opsflow-card m-0 list-none space-y-2 p-4">
+            {templates.map((t) => (
+              <li
+                key={t.id}
+                className="flex justify-between border-b border-opsflow-border py-2 text-sm last:border-0"
+              >
+                <span className="font-medium">{t.name}</span>
+                <span className="text-opsflow-text-muted">
+                  {t.stages.length} stages
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
-    </main>
+    </div>
   );
 }
