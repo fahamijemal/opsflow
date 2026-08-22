@@ -24,6 +24,7 @@ Specify → Plan → Tasks → Implement → Verify
 |------|---------|
 | [`AGENTS.md`](./AGENTS.md) | Agent/team constitution |
 | [`specs/00-product/srs.md`](./specs/00-product/srs.md) | **Canonical SRS v1.0** |
+| [`specs/00-product/design-system.md`](./specs/00-product/design-system.md) | Figma-derived UI tokens, shell, screen IDs (`DS-*`) |
 | [`specs/00-product/`](./specs/00-product/) | Architecture, domain, API, NFR, integration, timeline |
 | [`specs/01-property/`](./specs/01-property/) … [`specs/08-access/`](./specs/08-access/) | Module ownership + requirements |
 | [`specs/_templates/`](./specs/_templates/) | Feature / plan / tasks templates |
@@ -84,4 +85,4 @@ pnpm --filter @opsflow/web dev     # :3000
 
 ## Repo status
 
-SDD specs updated to **SRS v1.0**. Foundation, Module 8 **access-001**–**004**, Document **document-001**–**005**, Property **property-001**–**005**, Customer **customer-001**–**004**, Workflow **workflow-001**–**004**, and Collaboration **collab-001**–**004** are implemented. Next: BI/Executive (Week 4).
+SDD specs updated to **SRS v1.0**. Foundation and all eight modules are implemented for the approved granular backlogs (access-001–006, property-001–005, customer-001–004, document-001–005, workflow-001–004, collab-001–004, bi-001–004, executive-001–003).

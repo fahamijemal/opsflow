@@ -26,8 +26,7 @@ This repository uses **Spec-Driven Development (SDD)**. Specs under `specs/` are
 3. **Module boundaries.** Each of the eight modules owns its domain. Cross-module access goes through published contracts (API / events / shared read models), never by reaching into another module's tables or internals.
 4. **Module 8 first.** User & Access Management owns auth/RBAC; every other module checks `packages/config/permission-matrix.json` — no hardcoded role logic.
 5. **Polymorphic convention.** `linkedEntityType` / `linkedEntityId` use the shared union in `packages/types/` — see [architecture.md](./specs/00-product/architecture.md).
-6. **TypeScript strict.** Prefer explicit types at module boundaries; avoid `any`.
-7. **Acceptance criteria are the definition of done.** After implementing, verify against the module spec checklist.
+6. **TypeScript strict.** Prefer explicit types at module boundaries; avoid `any`. Acceptance criteria are the definition of done. After implementing, verify against the module spec checklist.
 
 ## Module map
 
@@ -47,9 +46,10 @@ System-wide specs live in `specs/00-product/`.
 ## Cursor workflow
 
 1. Read `AGENTS.md` and [`specs/00-product/srs.md`](./specs/00-product/srs.md) plus relevant module README.
-2. Implement only from the linked feature spec + tasks file.
-3. After each task batch: verify against acceptance criteria in the module README.
-4. If the spec is wrong or incomplete: update the spec (and get approval) before changing code.
+2. For UI work, read [`specs/00-product/design-system.md`](./specs/00-product/design-system.md) and match the screen ID (`DS-*`) for your route.
+3. Implement only from the linked feature spec + tasks file.
+4. After each task batch: verify against acceptance criteria in the module README.
+5. If the spec is wrong or incomplete: update the spec (and get approval) before changing code.
 
 ## Out of scope unless specified
 
