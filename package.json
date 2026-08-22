@@ -6,6 +6,7 @@
     "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
     "lint": "pnpm -r run lint",
+    "test": "pnpm -r run test",
     "db:generate": "pnpm --filter @opsflow/api prisma:generate",
     "db:migrate": "pnpm --filter @opsflow/api prisma:migrate",
     "db:seed": "pnpm --filter @opsflow/api prisma:seed"
