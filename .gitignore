@@ -6,6 +6,7 @@ dist
 .env.local
 *.log
 coverage
+*.tsbuildinfo
 .data
 apps/api/prisma/*.db
 apps/api/prisma/*.db-journal

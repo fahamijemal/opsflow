@@ -82,6 +82,15 @@ pnpm --filter @opsflow/api start   # :3001
 pnpm --filter @opsflow/web dev     # :3000
 ```
 
+### CI
+
+GitHub Actions runs on every push/PR to `main`: **lint → test → build** (see [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)). Matches SRS §2.3 CI/CD and [`specs/00-product/testing.md`](./specs/00-product/testing.md).
+
+```bash
+pnpm lint    # typecheck all packages
+pnpm test    # API unit tests + web smoke renders
+pnpm build   # shared, config, api, web
+```
 
 ## Repo status
 
