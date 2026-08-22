@@ -6,8 +6,8 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "lint": "next lint",
-    "test": "tsx --test \"src/app/(dashboard)/documents/documents-table.test.tsx\" \"src/app/(dashboard)/documents/document-versions.test.tsx\""
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test src/**/*.test.tsx"
   },
   "dependencies": {
     "@opsflow/shared": "workspace:*",
