@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
+    "build:api": "pnpm --filter @opsflow/config build && pnpm --filter @opsflow/shared build && pnpm --filter @opsflow/api build",
     "lint": "pnpm -r run lint",
     "test": "pnpm -r run test",
     "db:generate": "pnpm --filter @opsflow/api prisma:generate",

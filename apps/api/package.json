@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "NODE_OPTIONS='--env-file=.env' nest start --watch",
-    "build": "nest build",
+    "build": "prisma generate && nest build",
     "start": "node --env-file=.env dist/main.js",
     "start:prod": "node dist/main.js",
     "lint": "tsc -p tsconfig.json --noEmit",

@@ -10,12 +10,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: >-
-      pnpm install --frozen-lockfile
-      && pnpm --filter @opsflow/config build
-      && pnpm --filter @opsflow/shared build
-      && pnpm db:generate
-      && pnpm --filter @opsflow/api build
+    buildCommand: pnpm install --frozen-lockfile && pnpm run build:api
     preDeployCommand: pnpm db:migrate
     startCommand: cd apps/api && pnpm start:prod
     healthCheckPath: /health
