@@ -12,6 +12,7 @@ import {
   Query,
 } from '@nestjs/common';
 import type {
+  ChangePasswordRequest,
   CreateUserRequest,
   UpdateMeRequest,
   UpdateUserRequest,
@@ -62,6 +63,12 @@ export class UsersController {
   ) {
     const data = await this.usersService.updateMe(user.userId, body);
     return { data };
+  }
+
+  @Patch('me/password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async changePassword(@CurrentUser() user: RequestUser, @Body() body: ChangePasswordRequest): Promise<void> {
+    await this.usersService.changePassword(user.userId, body);
   }
 
   @Get(':id/login-activity')

@@ -2,6 +2,9 @@
   "name": "opsflow",
   "private": true,
   "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": ">=22 <25"
+  },
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
     "build": "pnpm -r run build",
@@ -9,6 +12,8 @@
     "test": "pnpm -r run test",
     "db:generate": "pnpm --filter @opsflow/api prisma:generate",
     "db:migrate": "pnpm --filter @opsflow/api prisma:migrate",
+    "db:migrate:dev": "pnpm --filter @opsflow/api prisma:migrate:dev",
+    "db:up": "docker compose up -d postgres",
     "db:seed": "pnpm --filter @opsflow/api prisma:seed"
   },
   "devDependencies": {

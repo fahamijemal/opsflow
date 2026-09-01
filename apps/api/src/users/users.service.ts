@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type {
   AuthUserDto,
+  ChangePasswordRequest,
   CreateUserRequest,
   LoginActivityDto,
   PaginatedMeta,
@@ -228,6 +229,16 @@ export class UsersService {
       phone: body.phone,
       department: body.department,
     });
+  }
+
+  async changePassword(userId: string, body: ChangePasswordRequest): Promise<void> {
+    if (!body.currentPassword || !body.newPassword) throw new BadRequestException({ error: { code: 'VALIDATION_ERROR', message: 'currentPassword and newPassword are required' } });
+    if (body.newPassword.length < 8) throw new BadRequestException({ error: { code: 'VALIDATION_ERROR', message: 'newPassword must be at least 8 characters' } });
+    const user = await this.findUser(userId);
+    if (!(await argon2.verify(user.passwordHash, body.currentPassword))) throw new BadRequestException({ error: { code: 'INVALID_CURRENT_PASSWORD', message: 'Current password is incorrect' } });
+    const passwordHash = await argon2.hash(body.newPassword, { type: argon2.argon2id });
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+    await this.auditService.record({ actorUserId: userId, action: 'user.password_changed', resourceType: 'user', resourceId: userId, metadata: {} });
   }
 
   async updateRole(

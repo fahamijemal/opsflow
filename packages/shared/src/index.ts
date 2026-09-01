@@ -684,6 +684,11 @@ export type UpdateMeRequest = {
   department?: string | null;
 };
 
+export type ChangePasswordRequest = {
+  currentPassword: string;
+  newPassword: string;
+};
+
 function appendQuery(
   path: string,
   params: Record<string, string | undefined>,
@@ -703,6 +708,7 @@ export const API_PATHS = {
   authMe: '/api/v1/auth/me',
   users: '/api/v1/users',
   usersMe: '/api/v1/users/me',
+  userPassword: '/api/v1/users/me/password',
   user: (id: string) => `/api/v1/users/${id}`,
   userRole: (id: string) => `/api/v1/users/${id}/role`,
   userStatus: (id: string) => `/api/v1/users/${id}/status`,

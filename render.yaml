@@ -1,0 +1,45 @@
+# Render Blueprint — OpsFlow API (NestJS + Prisma)
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Deploy: Render Dashboard → New → Blueprint → connect this repo.
+# Set secret env vars (DATABASE_URL, JWT_SECRET, etc.) in the dashboard after sync.
+
+services:
+  - type: web
+    name: opsflow-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: >-
+      pnpm install --frozen-lockfile
+      && pnpm --filter @opsflow/config build
+      && pnpm --filter @opsflow/shared build
+      && pnpm db:generate
+      && pnpm --filter @opsflow/api build
+    preDeployCommand: pnpm db:migrate
+    startCommand: cd apps/api && pnpm start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      # Optional — required for persistent file uploads on Render (ephemeral disk otherwise)
+      - key: FILE_STORAGE_BACKEND
+        sync: false
+      - key: FILE_STORAGE_S3_BUCKET
+        sync: false
+      - key: FILE_STORAGE_S3_REGION
+        sync: false
+      - key: FILE_STORAGE_S3_ENDPOINT
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false

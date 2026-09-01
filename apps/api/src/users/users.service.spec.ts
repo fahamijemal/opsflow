@@ -239,6 +239,17 @@ describe('UsersService', () => {
     );
   });
 
+  it('changes a password only with the current password', async () => {
+    const { service } = createService();
+    const created = await service.create(ACTOR, { email: 'password@dev.local', password: 'password1', displayName: 'Password User' });
+    await assert.rejects(
+      () => service.changePassword(created.id, { currentPassword: 'incorrect', newPassword: 'password2' }),
+      (err: unknown) => { assert.equal(errorPayload(err).code, 'INVALID_CURRENT_PASSWORD'); return true; },
+    );
+    await service.changePassword(created.id, { currentPassword: 'password1', newPassword: 'password2' });
+    await service.changePassword(created.id, { currentPassword: 'password2', newPassword: 'password3' });
+  });
+
   it('lists login activity newest-first and 404s unknown users', async () => {
     const { service, activities } = createService();
     const created = await service.create(ACTOR, {

@@ -5,6 +5,7 @@ import { CollaborationModule } from './collaboration/collaboration.module';
 import { DocumentsModule } from './documents/documents.module';
 import { ExecutiveModule } from './executive/executive.module';
 import { FoundationModule } from './foundation/foundation.module';
+import { HealthController } from './health.controller';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PropertiesModule } from './properties/properties.module';
@@ -23,5 +24,6 @@ import { WorkflowsModule } from './workflows/workflows.module';
     AnalyticsModule,
     ExecutiveModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

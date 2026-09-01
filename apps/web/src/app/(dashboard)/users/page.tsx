@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { TablePaginationFooter } from '@/components/ui/TablePagination';
 import { PermissionMatrixGrid } from '@/components/ui/PermissionMatrixGrid';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { UserEditForm } from '@/components/users/UserEditForm';
 import {
   DataTableShell,
   dataTableCellClassName,
@@ -42,6 +43,7 @@ export default function UsersPage() {
   const [roleCode, setRoleCode] = useState<RoleCode | ''>('');
   const [formError, setFormError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [editingUser, setEditingUser] = useState<AuthUserDto | null>(null);
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
@@ -269,6 +271,10 @@ export default function UsersPage() {
         </section>
       ) : null}
 
+      {editingUser && canWrite ? (
+        <UserEditForm user={editingUser} onClose={() => setEditingUser(null)} onSaved={() => queryClient.invalidateQueries({ queryKey: ['users'] })} />
+      ) : null}
+
       {usersQuery.isLoading ? (
         <p className="text-opsflow-text-secondary">Loading users…</p>
       ) : null}
@@ -357,20 +363,25 @@ export default function UsersPage() {
                       >
                         Activity
                       </Link>
+                      {canWrite ? (
+                        <button type="button" className="text-opsflow-sidebar-accent hover:underline" onClick={() => setEditingUser(u)}>Edit</button>
+                      ) : null}
                       {canWrite && u.id !== meQuery.data.id ? (
                         <button
                           type="button"
                           className="text-opsflow-danger hover:underline disabled:opacity-50"
                           disabled={statusMutation.isPending}
-                          onClick={() =>
+                          onClick={() => {
+                            if (!window.confirm(u.status === 'inactive' ? 'Restore this user access?' : 'Remove this user access?')) return;
                             statusMutation.mutate({
                               id: u.id,
                               status:
                                 u.status === 'inactive' ? 'active' : 'inactive',
-                            })
-                          }
+                            });
+                          }}
+
                         >
-                          {u.status === 'inactive' ? 'Activate' : 'Deactivate'}
+                          {u.status === 'inactive' ? 'Restore access' : 'Remove access'}
                         </button>
                       ) : null}
                     </div>
