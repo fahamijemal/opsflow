@@ -97,7 +97,18 @@ pnpm --filter @opsflow/api start   # :3001
 pnpm --filter @opsflow/web dev     # :3000
 ```
 
-Default login after seed: `admin@dev.local` / `devpassword`
+Default logins after seed (password `devpassword` for all):
+
+| Email | Role |
+|-------|------|
+| `admin@dev.local` | admin |
+| `manager@dev.local` | manager |
+| `staff@dev.local` | staff |
+| `inactive@dev.local` | inactive (login rejected) |
+
+`pnpm db:seed` clears operational data and reloads demo properties, clients, documents, workflows, notifications, comments, and executive notes for end-to-end testing.
+
+**Document downloads:** set `SEED_API_URL` to your live API (e.g. `https://opsflow-25yw.onrender.com`) before `pnpm db:seed`. The seed then uploads demo files **through that API**, so blobs land in the same storage backend Render uses (`local` or `s3`). Without it, seed writes only to your local `FILE_STORAGE_*` and Render downloads return `FILE_NOT_FOUND`.
 
 ### Deploy (Supabase + Render + Vercel)
 

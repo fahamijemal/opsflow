@@ -13,12 +13,21 @@ export function resolveStorageBackend(): 'local' | 's3' {
   );
 }
 
+/** apps/api root — stable even if process.cwd() is the monorepo root. */
+function resolveApiRoot(): string {
+  // dist/.../storage → ../../../ ; src/.../storage → ../../../
+  return path.resolve(__dirname, '../../..');
+}
+
 export function createFileStorage(): FileStorage {
   const backend = resolveStorageBackend();
   if (backend === 'local') {
-    const root =
-      process.env.FILE_STORAGE_LOCAL_ROOT?.trim() ||
-      path.resolve(process.cwd(), '.data/files');
+    const configured = process.env.FILE_STORAGE_LOCAL_ROOT?.trim();
+    const root = configured
+      ? path.isAbsolute(configured)
+        ? configured
+        : path.resolve(resolveApiRoot(), configured)
+      : path.resolve(resolveApiRoot(), '.data/files');
     return new LocalFileStorage(root);
   }
 
