@@ -25,15 +25,17 @@ services:
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 8h
-      # Optional — required for persistent file uploads on Render (ephemeral disk otherwise)
+      # Supabase Storage (S3 protocol). Create a private bucket named opsflow-files.
+      # Set AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY in the Render dashboard
+      # (Storage → Configuration → S3 → Access keys).
       - key: FILE_STORAGE_BACKEND
-        sync: false
+        value: s3
       - key: FILE_STORAGE_S3_BUCKET
-        sync: false
+        value: opsflow-files
       - key: FILE_STORAGE_S3_REGION
-        sync: false
+        value: eu-west-1
       - key: FILE_STORAGE_S3_ENDPOINT
-        sync: false
+        value: https://rcivdeokmuimspodxeax.storage.supabase.co/storage/v1/s3
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
