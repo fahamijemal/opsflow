@@ -4,7 +4,7 @@
 |-------|-------|
 | Module | Document |
 | Owner | Fahami Jemal Harun |
-| Status | approved |
+| Status | implemented |
 | Spec ID | document-004 |
 | Priority | Must (SRS v1.0 §4.3) |
 

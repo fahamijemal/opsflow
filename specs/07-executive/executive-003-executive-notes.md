@@ -4,7 +4,7 @@
 |-------|-------|
 | Module | Executive Decision Support |
 | Owner | Abdulgeni Abdulaziz |
-| Status | approved |
+| Status | implemented |
 | Spec ID | executive-003 |
 | Priority | Should (SRS v1.0 §4.7) |
 

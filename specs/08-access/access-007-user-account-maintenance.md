@@ -4,7 +4,7 @@
 |-------|-------|
 | Module | Access |
 | Owner | Kalid Abdulkerim Behre |
-| Status | approved |
+| Status | implemented |
 | Spec ID | access-007 |
 | Priority | Must |
 

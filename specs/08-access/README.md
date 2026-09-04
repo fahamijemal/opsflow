@@ -82,7 +82,7 @@ Module 8 gates all other modules. See [integration.md](../00-product/integration
 
 | Spec ID | Feature | Status |
 |---------|---------|--------|
-| ui-001 | Dashboard shell, tokens & auth screens | approved — [spec](../00-product/ui-001-dashboard-shell-auth.md) · [plan](../00-product/ui-001-dashboard-shell-auth-plan.md) · [tasks](../00-product/ui-001-dashboard-shell-auth-tasks.md) · [design-system](../00-product/design-system.md) |
+| ui-001 | Dashboard shell, tokens & auth screens | implemented — [spec](../00-product/ui-001-dashboard-shell-auth.md) · [plan](../00-product/ui-001-dashboard-shell-auth-plan.md) · [tasks](../00-product/ui-001-dashboard-shell-auth-tasks.md) · [design-system](../00-product/design-system.md) |
 
 
 ## How to add a feature

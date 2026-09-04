@@ -4,7 +4,7 @@
 |-------|-------|
 | Module | Business Intelligence |
 | Owner | Faysel Nessro |
-| Status | approved |
+| Status | implemented |
 | Spec ID | bi-003 |
 | Priority | Should (SRS v1.0 §4.5) |
 

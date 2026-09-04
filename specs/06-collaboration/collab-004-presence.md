@@ -4,7 +4,7 @@
 |-------|-------|
 | Module | Collaboration |
 | Owner | Abubeker Assefa |
-| Status | approved |
+| Status | implemented |
 | Spec ID | collab-004 |
 | Priority | Should |
 
