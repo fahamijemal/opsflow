@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { ApiError, apiDownload, apiFetch, apiFetchPaginated, apiUpload } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth-token';
 import { DocumentVersionsTable } from '../document-versions';
+import { DocumentPreview } from '@/components/documents/DocumentPreview';
 import { CommentThread } from '@/components/comment-thread';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -198,6 +199,8 @@ export default function DocumentDetailPage() {
 
   const doc = detailQuery.data;
   const versions = doc.versions ?? [];
+  const currentVersion =
+    versions.find((v) => v.versionNumber === doc.version) ?? versions[0];
 
   return (
     <div>
@@ -258,6 +261,13 @@ export default function DocumentDetailPage() {
           {formError}
         </p>
       ) : null}
+
+      <DocumentPreview
+        documentId={documentId}
+        fileUrl={doc.fileUrl}
+        contentType={currentVersion?.contentType}
+        title={doc.title}
+      />
 
       {showUpload && canWrite ? (
         <section className="opsflow-card mb-6">

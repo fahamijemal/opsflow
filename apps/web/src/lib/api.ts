@@ -88,6 +88,20 @@ export async function apiUpload<T>(path: string, body: FormData): Promise<T> {
 
 /** Authenticated binary download → triggers browser save. */
 export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const { blob, filename } = await apiFetchBlob(path, fallbackName);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Authenticated binary fetch (preview / download). */
+export async function apiFetchBlob(
+  path: string,
+  fallbackName = 'file',
+): Promise<{ blob: Blob; filename: string; contentType: string }> {
   const res = await rawFetch(path, { method: 'GET' });
   if (!res.ok) {
     const json = (await res.json().catch(() => null)) as {
@@ -99,12 +113,9 @@ export async function apiDownload(path: string, fallbackName: string): Promise<v
   const disposition = res.headers.get('Content-Disposition') ?? '';
   const match = /filename="([^"]+)"/.exec(disposition);
   const filename = match?.[1] || fallbackName;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  const contentType =
+    res.headers.get('Content-Type') || blob.type || 'application/octet-stream';
+  return { blob, filename, contentType };
 }
 
 export async function apiFetchPaginated<T>(
