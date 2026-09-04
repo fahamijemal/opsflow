@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ActivatePreviewDto, LoginResponseData } from '@opsflow/shared';
 import { API_PATHS } from '@opsflow/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { signIn } from 'next-auth/react';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { setAccessToken } from '@/lib/auth-token';
@@ -54,8 +55,12 @@ function ActivateForm() {
         body: JSON.stringify({ token, password }),
       });
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       setAccessToken(data.accessToken);
+      await signIn('credentials', {
+        accessToken: data.accessToken,
+        redirect: false,
+      });
       router.replace('/dashboard');
     },
     onError: (err: unknown) => {

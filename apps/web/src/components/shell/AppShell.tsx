@@ -3,6 +3,7 @@
 import type { AuthUserDto } from '@opsflow/shared';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { signOut as nextAuthSignOut } from 'next-auth/react';
 import type { ReactNode } from 'react';
 import { NotificationBell } from '@/components/notification-bell';
 import { clearAccessToken } from '@/lib/auth-token';
@@ -32,8 +33,9 @@ export function AppShell({ user, children }: Props) {
   const secondary = filterNavByPermissions(SECONDARY_NAV, user.permissions);
   const canNotify = user.permissions.includes('notifications:read');
 
-  function signOut() {
+  async function signOut() {
     clearAccessToken();
+    await nextAuthSignOut({ redirect: false });
     router.replace('/login');
   }
 

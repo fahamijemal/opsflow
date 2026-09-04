@@ -1,8 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AuthUserDto, LoginResponseData } from '@opsflow/shared';
+import type { AuthUserDto } from '@opsflow/shared';
 import { API_PATHS } from '@opsflow/shared';
+import { signIn } from 'next-auth/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -39,15 +40,26 @@ export default function LoginPage() {
 
   const loginMutation = useMutation({
     mutationFn: async () => {
-      return apiFetch<LoginResponseData>(API_PATHS.authLogin, {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
+      const result = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
       });
+      if (!result || result.error) {
+        throw new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      }
+      // Bridge Nest JWT from NextAuth session into localStorage for apiFetch.
+      const sessionRes = await fetch('/api/auth/session');
+      const session = (await sessionRes.json()) as { accessToken?: string };
+      if (!session.accessToken) {
+        throw new ApiError(500, 'REQUEST_FAILED', 'Session missing access token');
+      }
+      return session.accessToken;
     },
-    onSuccess: async (data) => {
-      setAccessToken(data.accessToken);
+    onSuccess: async (accessToken) => {
+      setAccessToken(accessToken);
       setHasToken(true);
-      await queryClient.setQueryData(['auth', 'me'], data.user);
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
       router.replace('/dashboard');
     },
     onError: (err: unknown) => {
