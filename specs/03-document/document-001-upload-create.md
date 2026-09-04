@@ -125,29 +125,34 @@ Base path `/api/v1`. Auth required. Envelope per [api-conventions.md](../00-prod
 {
   "id": "uuid",
   "title": "Lease — Meskel Tower",
-  "category": "contract",
-  "fileUrl": "/api/v1/files/<fileObjectId>/content",
+  "category": "Legal",
+  "fileUrl": "/api/v1/documents/<id>/download",
   "fileObjectId": "uuid",
   "version": 1,
   "linkedEntityType": null,
   "linkedEntityId": null,
   "uploadedBy": "uuid",
+  "uploadedByName": "Dev Admin",
   "createdAt": "ISO-8601",
   "updatedAt": "ISO-8601",
   "versions": [
     {
       "id": "uuid",
       "fileObjectId": "uuid",
-      "fileUrl": "/api/v1/files/<fileObjectId>/content",
+      "fileUrl": "/api/v1/documents/<id>/download?versionNumber=1",
       "versionNumber": 1,
       "uploadedBy": "uuid",
+      "uploadedByName": "Dev Admin",
+      "sizeBytes": 1024,
+      "contentType": "application/pdf",
+      "originalFilename": "lease.pdf",
       "createdAt": "ISO-8601"
     }
   ]
 }
 ```
 
-List responses omit `versions` (detail only).
+List responses omit `versions` (detail only). `uploadedByName` is resolved from the uploader’s `displayName` (same pattern as contact-log / comments). Suggested UI categories: Legal, Property, Finance, Compliance, Client (`DOCUMENT_CATEGORIES`); API still accepts free-text category.
 
 ### UI
 

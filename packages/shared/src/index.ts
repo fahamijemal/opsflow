@@ -88,6 +88,17 @@ export function isDocumentLinkEntityType(
   return (DOCUMENT_LINK_ENTITY_TYPES as readonly string[]).includes(value);
 }
 
+/** Suggested categories for DS-DOC-LIST (API still accepts free text). */
+export const DOCUMENT_CATEGORIES = [
+  'Legal',
+  'Property',
+  'Finance',
+  'Compliance',
+  'Client',
+] as const;
+
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+
 /** WorkflowInstance may link to these types only (data-model.md). */
 export const WORKFLOW_LINK_ENTITY_TYPES = [
   'Property',
@@ -373,6 +384,10 @@ export type DocumentVersionDto = {
   fileUrl: string;
   versionNumber: number;
   uploadedBy: string;
+  uploadedByName: string;
+  sizeBytes: number;
+  contentType: string;
+  originalFilename: string;
   createdAt: string;
 };
 
@@ -386,6 +401,7 @@ export type DocumentDto = {
   linkedEntityType: DocumentLinkEntityType | null;
   linkedEntityId: string | null;
   uploadedBy: string;
+  uploadedByName: string;
   createdAt: string;
   updatedAt: string;
   versions?: DocumentVersionDto[];

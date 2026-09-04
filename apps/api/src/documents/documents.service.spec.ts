@@ -83,6 +83,35 @@ function matchesWhere(
   });
 }
 
+const UPLOADER = { displayName: 'Dev Admin' };
+
+function fileMeta(id: string) {
+  return {
+    sizeBytes: BigInt(5),
+    contentType: 'application/pdf',
+    originalFilename: `file-${id}.pdf`,
+  };
+}
+
+function withUploader(row: DocRow) {
+  return { ...row, uploader: UPLOADER };
+}
+
+function withVersionMeta(row: {
+  id: string;
+  documentId: string;
+  fileObjectId: string;
+  versionNumber: number;
+  uploadedBy: string;
+  createdAt: Date;
+}) {
+  return {
+    ...row,
+    uploader: UPLOADER,
+    fileObject: fileMeta(row.fileObjectId),
+  };
+}
+
 function createService() {
   const documents: DocRow[] = [];
   const versions: {
@@ -164,21 +193,29 @@ function createService() {
       }: {
         where: Parameters<typeof matchesWhere>[1];
       }) => {
-        return documents.filter((d) => matchesWhere(d, where));
+        return documents
+          .filter((d) => matchesWhere(d, where))
+          .map(withUploader);
       },
       findUnique: async ({
         where,
+        include,
       }: {
         where: { id: string };
+        include?: { versions?: unknown; uploader?: unknown };
       }) => {
         const row = documents.find((d) => d.id === where.id);
         if (!row) return null;
-        return {
-          ...row,
-          versions: versions
-            .filter((v) => v.documentId === row.id)
-            .sort((a, b) => b.versionNumber - a.versionNumber),
-        };
+        if (include?.versions) {
+          return {
+            ...withUploader(row),
+            versions: versions
+              .filter((v) => v.documentId === row.id)
+              .sort((a, b) => b.versionNumber - a.versionNumber)
+              .map(withVersionMeta),
+          };
+        }
+        return include?.uploader ? withUploader(row) : row;
       },
       update: async ({
         where,
@@ -234,7 +271,7 @@ function createService() {
             ? a.versionNumber - b.versionNumber
             : b.versionNumber - a.versionNumber,
         );
-        return rows;
+        return rows.map(withVersionMeta);
       },
       findUnique: async ({
         where,
@@ -277,12 +314,15 @@ describe('DocumentsService', () => {
     assert.equal(dto.title, 'Lease — Meskel Tower');
     assert.equal(dto.fileObjectId, FILE_ID);
     assert.equal(dto.fileUrl, `/api/v1/documents/${dto.id}/download`);
+    assert.equal(dto.uploadedByName, 'Dev Admin');
     assert.equal(dto.linkedEntityType, null);
     assert.equal(dto.linkedEntityId, null);
     assert.equal(versions.length, 1);
     assert.equal(versions[0]?.versionNumber, 1);
     assert.ok(dto.versions);
     assert.equal(dto.versions?.[0]?.versionNumber, 1);
+    assert.equal(dto.versions?.[0]?.uploadedByName, 'Dev Admin');
+    assert.equal(dto.versions?.[0]?.sizeBytes, 5);
   });
 
   it('lists documents and filters by category', async () => {
@@ -501,6 +541,12 @@ describe('DocumentsService', () => {
     assert.equal(detail.versions?.length, 2);
     assert.equal(detail.versions?.[0]?.versionNumber, 2);
     assert.equal(detail.versions?.[1]?.versionNumber, 1);
+
+    // Both versions remain downloadable (versioning + download contract).
+    const current = await service.getDownload(created.id);
+    assert.equal(current.filename, `file-${FILE_ID_2}.pdf`);
+    const prior = await service.getDownload(created.id, 1);
+    assert.equal(prior.filename, `file-${firstFileId}.pdf`);
   });
 
   it('returns DOCUMENT_NOT_FOUND when versioning an unknown document', async () => {

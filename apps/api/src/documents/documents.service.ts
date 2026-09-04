@@ -11,7 +11,8 @@ import type {
   PaginatedMeta,
 } from '@opsflow/shared';
 import { API_PATHS, isDocumentLinkEntityType } from '@opsflow/shared';
-import type { Document, DocumentVersion, Prisma } from '@prisma/client';
+import type { Document, DocumentVersion, FileObject, User } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   FilesService,
@@ -20,6 +21,39 @@ import {
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const documentUploaderInclude = {
+  uploader: { select: { displayName: true } },
+} as const;
+
+const documentDetailInclude = {
+  uploader: { select: { displayName: true } },
+  versions: {
+    orderBy: { versionNumber: 'desc' as const },
+    include: {
+      uploader: { select: { displayName: true } },
+      fileObject: {
+        select: {
+          sizeBytes: true,
+          contentType: true,
+          originalFilename: true,
+        },
+      },
+    },
+  },
+} as const;
+
+type DocumentWithUploader = Document & {
+  uploader: Pick<User, 'displayName'>;
+};
+
+type VersionWithMeta = DocumentVersion & {
+  uploader: Pick<User, 'displayName'>;
+  fileObject: Pick<
+    FileObject,
+    'sizeBytes' | 'contentType' | 'originalFilename'
+  >;
+};
 
 export type CreateDocumentInput = {
   title?: string;
@@ -76,7 +110,7 @@ export class DocumentsService {
           uploadedBy: actorUserId,
         },
       });
-      const version = await tx.documentVersion.create({
+      await tx.documentVersion.create({
         data: {
           documentId: document.id,
           fileObjectId: file.id,
@@ -84,10 +118,10 @@ export class DocumentsService {
           uploadedBy: actorUserId,
         },
       });
-      return { document, version };
+      return document;
     });
 
-    return this.toDto(created.document, [created.version]);
+    return this.getById(created.id);
   }
 
   async addVersion(
@@ -109,7 +143,7 @@ export class DocumentsService {
 
     const file = await this.filesService.upload(actorUserId, fileInput);
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       const current = await tx.document.findUnique({
         where: { id: documentId },
       });
@@ -130,21 +164,16 @@ export class DocumentsService {
           uploadedBy: actorUserId,
         },
       });
-      const document = await tx.document.update({
+      await tx.document.update({
         where: { id: current.id },
         data: {
           version: nextVersion,
           fileObjectId: file.id,
         },
       });
-      const versions = await tx.documentVersion.findMany({
-        where: { documentId: current.id },
-        orderBy: { versionNumber: 'desc' },
-      });
-      return { document, versions };
     });
 
-    return this.toDto(updated.document, updated.versions);
+    return this.getById(documentId);
   }
 
   async list(
@@ -163,6 +192,7 @@ export class DocumentsService {
       this.prisma.document.count({ where }),
       this.prisma.document.findMany({
         where,
+        include: documentUploaderInclude,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -178,9 +208,7 @@ export class DocumentsService {
   async getById(id: string): Promise<DocumentDto> {
     const row = await this.prisma.document.findUnique({
       where: { id },
-      include: {
-        versions: { orderBy: { versionNumber: 'desc' } },
-      },
+      include: documentDetailInclude,
     });
     if (!row) {
       throw new NotFoundException({
@@ -313,8 +341,8 @@ export class DocumentsService {
   }
 
   private toDto(
-    row: Document,
-    versions?: DocumentVersion[],
+    row: DocumentWithUploader,
+    versions?: VersionWithMeta[],
   ): DocumentDto {
     const dto: DocumentDto = {
       id: row.id,
@@ -328,6 +356,7 @@ export class DocumentsService {
         : null,
       linkedEntityId: row.linkedEntityId,
       uploadedBy: row.uploadedBy,
+      uploadedByName: row.uploader.displayName,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -339,7 +368,7 @@ export class DocumentsService {
 
   private toVersionDto(
     documentId: string,
-    row: DocumentVersion,
+    row: VersionWithMeta,
   ): DocumentVersionDto {
     return {
       id: row.id,
@@ -347,6 +376,10 @@ export class DocumentsService {
       fileUrl: API_PATHS.documentDownload(documentId, row.versionNumber),
       versionNumber: row.versionNumber,
       uploadedBy: row.uploadedBy,
+      uploadedByName: row.uploader.displayName,
+      sizeBytes: Number(row.fileObject.sizeBytes),
+      contentType: row.fileObject.contentType,
+      originalFilename: row.fileObject.originalFilename,
       createdAt: row.createdAt.toISOString(),
     };
   }
