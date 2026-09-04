@@ -58,13 +58,12 @@ No new endpoints. Existing `POST /documents` and `GET /documents` already accept
 
 ### UI
 
-- Upload form: optional type `<select>` and id text field. Both sent only when both are filled.
-- List filters: category (existing) plus optional type + id. Query key `['documents', { page, pageSize, category, linkedEntityType, linkedEntityId }]`.
-- Table column: linked entity (`Property · <id>` or em dash).
-- Detail `/documents/:id`: show linked type and id when present.
+- Upload form: optional type `<select>` and entity picker (Property / Client / WorkflowInstance lists when the caller has the corresponding `:read` permission; UUID fallback otherwise). Both sent only when both are filled.
+- List filters: category (existing) plus optional type + entity picker. Query key `['documents', { page, pageSize, category, linkedEntityType, linkedEntityId }]`.
+- Table column: linked entity name when known (`Alpha Towers`), else `Property · <id>` or em dash; link to the entity detail route when applicable.
+- Detail `/documents/:id`: show linked type/name when present.
+- Property / Client detail “Upload” deep-links to `/documents?upload=1&linkedEntityType=…&linkedEntityId=…` (design-system Linked Documents section).
 - After upload, invalidate `['documents']` so a filtered property list updates without a full page reload.
-
-No property picker — Property list API does not exist yet. Type + UUID is the contract.
 
 ## Acceptance criteria
 

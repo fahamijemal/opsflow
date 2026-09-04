@@ -18,6 +18,7 @@ import { CommentThread } from '@/components/comment-thread';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { documentsUploadHref } from '@/app/(dashboard)/documents/document-link';
 
 export default function ClientDetailPage() {
   const params = useParams<{ id: string }>();
@@ -41,6 +42,8 @@ export default function ClientDetailPage() {
     meQuery.data?.permissions.includes('clients:contact:write') ?? false;
   const canReadDocuments =
     meQuery.data?.permissions.includes('documents:read') ?? false;
+  const canWriteDocuments =
+    meQuery.data?.permissions.includes('documents:write') ?? false;
   const canReadComments =
     meQuery.data?.permissions.includes('comments:read') ?? false;
   const canWriteComments =
@@ -189,7 +192,20 @@ export default function ClientDetailPage() {
 
           {canReadDocuments ? (
             <section className="opsflow-card mb-6">
-              <h2 className="mb-4 text-base font-semibold">Linked documents</h2>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="m-0 text-base font-semibold">Linked documents</h2>
+                {canWriteDocuments ? (
+                  <Link
+                    href={documentsUploadHref({
+                      linkedEntityType: 'Client',
+                      linkedEntityId: id,
+                    })}
+                    className="opsflow-btn-gold"
+                  >
+                    Upload
+                  </Link>
+                ) : null}
+              </div>
               {documentsQuery.isLoading ? (
                 <p className="text-sm text-opsflow-text-secondary">
                   Loading documents…
@@ -219,7 +235,8 @@ export default function ClientDetailPage() {
                         {doc.title}
                       </Link>
                       <div className="mt-1 text-sm text-opsflow-text-secondary">
-                        {doc.category} · v{doc.version}
+                        {doc.category} · v{doc.version} ·{' '}
+                        {new Date(doc.createdAt).toLocaleDateString()}
                       </div>
                     </li>
                   ))}
