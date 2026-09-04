@@ -75,6 +75,7 @@ Module 8 gates all other modules. See [integration.md](../00-product/integration
 | access-006 | Permission matrix admin UI | implemented — [spec](./access-006-permission-matrix-ui.md) · [plan](./access-006-permission-matrix-ui-plan.md) · [tasks](./access-006-permission-matrix-ui-tasks.md) |
 | access-007 | User account maintenance | implemented — [spec](./access-007-user-account-maintenance.md) · [plan](./access-007-user-account-maintenance-plan.md) · [tasks](./access-007-user-account-maintenance-tasks.md) |
 | access-008 | Invite user & account activation | implemented — [spec](./access-008-invite-activate.md) · [plan](./access-008-invite-activate-plan.md) · [tasks](./access-008-invite-activate-tasks.md) |
+| access-009 | Invite email delivery | implemented — [spec](./access-009-invite-email.md) · [plan](./access-009-invite-email-plan.md) · [tasks](./access-009-invite-email-tasks.md) |
 
 ## Cross-cutting UI
 
