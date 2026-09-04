@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Post,
   Body,
+  Query,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -46,6 +47,31 @@ export class AuthController {
       password,
       clientIpAddress(req),
     );
+    return { data };
+  }
+
+  @Public()
+  @Get('activate')
+  async previewActivate(@Query('token') token?: string) {
+    const data = await this.authService.previewActivate(token ?? '');
+    return { data };
+  }
+
+  @Public()
+  @Post('activate')
+  @HttpCode(HttpStatus.OK)
+  async activate(@Body() body: { token?: string; password?: string }) {
+    const token = body.token?.trim();
+    const password = body.password;
+    if (!token || !password) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'token and password are required',
+        },
+      });
+    }
+    const data = await this.authService.activate(token, password);
     return { data };
   }
 

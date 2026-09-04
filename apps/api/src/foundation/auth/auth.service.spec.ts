@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { AuthService } from './auth.service';
@@ -126,6 +126,19 @@ describe('AuthService login activity', () => {
     assert.equal(activities[0]?.success, false);
   });
 
+  it('rejects login for an invited user with USER_INACTIVE', async () => {
+    const { service, activities } = await createService({ status: 'invited' });
+    await assert.rejects(
+      () => service.login('admin@dev.local', PASSWORD, '192.0.2.2'),
+      (err: unknown) => {
+        assert.equal(errorPayload(err).code, 'USER_INACTIVE');
+        return true;
+      },
+    );
+    assert.equal(activities.length, 1);
+    assert.equal(activities[0]?.success, false);
+  });
+
   it('does not record an attempt for an unknown email', async () => {
     const { service, activities } = await createService({ skipUser: true });
     await assert.rejects(
@@ -136,5 +149,96 @@ describe('AuthService login activity', () => {
       },
     );
     assert.equal(activities.length, 0);
+  });
+});
+
+describe('AuthService activate', () => {
+  it('previews and activates a valid invite, then rejects reuse', async () => {
+    const { createHash } = await import('node:crypto');
+    const rawToken = 'test-invite-token-value';
+    const tokenLookup = createHash('sha256').update(rawToken).digest('hex');
+    const tokenHash = await argon2.hash(rawToken, { type: argon2.argon2id });
+    const user = {
+      id: USER_ID,
+      email: 'invitee@dev.local',
+      passwordHash: await argon2.hash('unusable'),
+      displayName: 'Invitee',
+      phone: null,
+      department: null,
+      isPlatformAdmin: false,
+      role: 'staff',
+      status: 'invited',
+    };
+    const invite = {
+      id: 'invite-1',
+      userId: USER_ID,
+      tokenLookup,
+      tokenHash,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null as Date | null,
+      user,
+    };
+
+    const prisma = {
+      userInvite: {
+        findUnique: async ({ where }: { where: { tokenLookup: string } }) =>
+          where.tokenLookup === invite.tokenLookup ? { ...invite, user } : null,
+        update: async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: { usedAt: Date };
+        }) => {
+          if (where.id === invite.id) invite.usedAt = data.usedAt;
+          return invite;
+        },
+      },
+      user: {
+        update: async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: { passwordHash: string; status: string };
+        }) => {
+          if (where.id === user.id) {
+            Object.assign(user, data);
+          }
+          return user;
+        },
+        findUnique: async () => user,
+      },
+      $transaction: async (fn: (tx: typeof prisma) => Promise<unknown>) =>
+        fn(prisma),
+      loginActivity: { create: async () => undefined },
+    };
+
+    const jwtService = { signAsync: async () => 'activated-token' };
+    const auditService = { record: async () => undefined };
+    const service = new AuthService(
+      prisma as never,
+      jwtService as unknown as JwtService,
+      auditService as never,
+    );
+
+    const preview = await service.previewActivate(rawToken);
+    assert.equal(preview.email, 'invitee@dev.local');
+    assert.equal(preview.roleCode, 'staff');
+
+    const activated = await service.activate(rawToken, 'password1');
+    assert.equal(activated.accessToken, 'activated-token');
+    assert.equal(activated.user.status, 'active');
+    assert.ok(invite.usedAt);
+
+    await assert.rejects(
+      () => service.activate(rawToken, 'password1'),
+      (err: unknown) => {
+        assert.ok(err instanceof BadRequestException);
+        const body = err.getResponse() as { error?: { code?: string } };
+        assert.equal(body.error?.code, 'INVITE_INVALID');
+        return true;
+      },
+    );
   });
 });

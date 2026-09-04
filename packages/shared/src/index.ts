@@ -20,7 +20,7 @@ export function isRoleCode(value: string | null | undefined): value is RoleCode 
   return !!value && (ROLE_CODES as readonly string[]).includes(value);
 }
 
-export const USER_STATUSES = ['active', 'inactive'] as const;
+export const USER_STATUSES = ['active', 'inactive', 'invited'] as const;
 
 export type UserStatus = (typeof USER_STATUSES)[number];
 
@@ -28,6 +28,17 @@ export function isUserStatus(
   value: string | null | undefined,
 ): value is UserStatus {
   return !!value && (USER_STATUSES as readonly string[]).includes(value);
+}
+
+/** Statuses accepted by `PATCH /users/:id/status` (access-003 / access-008). */
+export const USER_STATUS_PATCH_VALUES = ['active', 'inactive'] as const;
+
+export type UserStatusPatch = (typeof USER_STATUS_PATCH_VALUES)[number];
+
+export function isUserStatusPatch(
+  value: string | null | undefined,
+): value is UserStatusPatch {
+  return !!value && (USER_STATUS_PATCH_VALUES as readonly string[]).includes(value);
 }
 
 export type PermissionCode =
@@ -627,6 +638,10 @@ export type AuditAction =
   | 'auth.login'
   | 'user.created'
   | 'user.updated'
+  | 'user.invited'
+  | 'user.invite_resent'
+  | 'user.activated'
+  | 'user.password_changed'
   | 'file.uploaded'
   | 'file.deleted';
 
@@ -690,7 +705,35 @@ export type UpdateUserRoleRequest = {
 };
 
 export type UpdateUserStatusRequest = {
-  status: UserStatus;
+  status: UserStatusPatch;
+};
+
+export type InviteUserRequest = {
+  email: string;
+  name?: string;
+  displayName?: string;
+  roleCode: RoleCode;
+  phone?: string | null;
+  department?: string | null;
+};
+
+export type InviteUserResponse = {
+  user: AuthUserDto;
+  activationUrl: string;
+  expiresAt: string;
+  emailSent: boolean;
+};
+
+export type ActivatePreviewDto = {
+  name: string;
+  email: string;
+  roleCode: RoleCode | null;
+  expiresAt: string;
+};
+
+export type ActivateRequest = {
+  token: string;
+  password: string;
 };
 
 export type UpdateMeRequest = {
@@ -722,12 +765,17 @@ function appendQuery(
 export const API_PATHS = {
   authLogin: '/api/v1/auth/login',
   authMe: '/api/v1/auth/me',
+  authActivate: '/api/v1/auth/activate',
+  authActivatePreview: (token: string) =>
+    `/api/v1/auth/activate?token=${encodeURIComponent(token)}`,
   users: '/api/v1/users',
+  usersInvite: '/api/v1/users/invite',
   usersMe: '/api/v1/users/me',
   userPassword: '/api/v1/users/me/password',
   user: (id: string) => `/api/v1/users/${id}`,
   userRole: (id: string) => `/api/v1/users/${id}/role`,
   userStatus: (id: string) => `/api/v1/users/${id}/status`,
+  userResendInvite: (id: string) => `/api/v1/users/${id}/resend-invite`,
   userLoginActivity: (id: string, page = 1, pageSize = 20) =>
     `/api/v1/users/${id}/login-activity?page=${page}&pageSize=${pageSize}`,
   roles: '/api/v1/roles',

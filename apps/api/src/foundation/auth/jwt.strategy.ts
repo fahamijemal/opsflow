@@ -38,11 +38,14 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         },
       });
     }
-    if (user.status === 'inactive') {
+    if (user.status === 'inactive' || user.status === 'invited') {
       throw new UnauthorizedException({
         error: {
           code: 'USER_INACTIVE',
-          message: 'User account is inactive',
+          message:
+            user.status === 'invited'
+              ? 'User account is not activated'
+              : 'User account is inactive',
         },
       });
     }

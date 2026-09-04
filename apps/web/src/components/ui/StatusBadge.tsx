@@ -10,6 +10,7 @@ const STATUS_STYLES: Record<string, string> = {
   Archived: 'bg-gray-100 text-opsflow-text-muted',
   Lead: 'bg-blue-100 text-opsflow-info',
   Deactivated: 'bg-gray-100 text-opsflow-text-muted',
+  Invited: 'bg-amber-100 text-opsflow-warning',
   Pending: 'bg-amber-100 text-opsflow-warning',
   Completed: 'bg-green-100 text-opsflow-success',
   InProgress: 'bg-blue-100 text-opsflow-info',

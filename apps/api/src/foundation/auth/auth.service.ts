@@ -1,7 +1,12 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { getPermissionsForRole } from '@opsflow/config';
 import type {
+  ActivatePreviewDto,
   AuthUserDto,
   LoginActivityDto,
   LoginResponseData,
@@ -11,10 +16,19 @@ import type {
 } from '@opsflow/shared';
 import { isRoleCode, isUserStatus } from '@opsflow/shared';
 import * as argon2 from 'argon2';
+import { createHash } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { JwtAccessPayload } from './jwt.config';
 import { expiresInToSeconds, resolveJwtExpiresIn } from './jwt.config';
+
+function tokenLookupKey(rawToken: string): string {
+  return createHash('sha256').update(rawToken).digest('hex');
+}
+
+function isBlockedLoginStatus(status: string): boolean {
+  return status === 'inactive' || status === 'invited';
+}
 
 export type AuthUserRow = {
   id: string;
@@ -50,7 +64,7 @@ export class AuthService {
     if (user) {
       await this.recordLoginActivity(
         user.id,
-        valid && user.status !== 'inactive',
+        valid && !isBlockedLoginStatus(user.status),
         ipAddress,
       );
     }
@@ -64,15 +78,110 @@ export class AuthService {
       });
     }
 
-    if (user.status === 'inactive') {
+    if (isBlockedLoginStatus(user.status)) {
       throw new UnauthorizedException({
         error: {
           code: 'USER_INACTIVE',
-          message: 'User account is inactive',
+          message:
+            user.status === 'invited'
+              ? 'User account is not activated'
+              : 'User account is inactive',
         },
       });
     }
 
+    return this.issueSession(user);
+  }
+
+  async me(userId: string): Promise<AuthUserDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!user) {
+      throw new UnauthorizedException({
+        error: {
+          code: 'UNAUTHORIZED',
+          message: 'Invalid or missing authentication token',
+        },
+      });
+    }
+    if (isBlockedLoginStatus(user.status)) {
+      throw new UnauthorizedException({
+        error: {
+          code: 'USER_INACTIVE',
+          message:
+            user.status === 'invited'
+              ? 'User account is not activated'
+              : 'User account is inactive',
+        },
+      });
+    }
+    return this.toAuthUserDto(user);
+  }
+
+  async previewActivate(token: string): Promise<ActivatePreviewDto> {
+    const invite = await this.findOpenInvite(token);
+    const user = invite.user;
+    return {
+      name: user.displayName,
+      email: user.email,
+      roleCode: isRoleCode(user.role) ? user.role : null,
+      expiresAt: invite.expiresAt.toISOString(),
+    };
+  }
+
+  async activate(token: string, password: string): Promise<LoginResponseData> {
+    if (!password || password.length < 8) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'password must be at least 8 characters',
+        },
+      });
+    }
+
+    const invite = await this.findOpenInvite(token);
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      await tx.userInvite.update({
+        where: { id: invite.id },
+        data: { usedAt: new Date() },
+      });
+      return tx.user.update({
+        where: { id: invite.userId },
+        data: { passwordHash, status: 'active' },
+      });
+    });
+
+    await this.auditService.record({
+      actorUserId: user.id,
+      action: 'user.activated',
+      resourceType: 'user',
+      resourceId: user.id,
+      metadata: { email: user.email },
+    });
+
+    return this.issueSession(user);
+  }
+
+  toLoginActivityDto(row: {
+    id: string;
+    userId: string;
+    success: boolean;
+    ipAddress: string | null;
+    createdAt: Date;
+  }): LoginActivityDto {
+    return {
+      id: row.id,
+      userId: row.userId,
+      success: row.success,
+      ipAddress: row.ipAddress,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  private async issueSession(user: AuthUserRow): Promise<LoginResponseData> {
     const authUser = this.toAuthUserDto(user);
     const expiresInConfig = resolveJwtExpiresIn();
     const expiresIn = expiresInToSeconds(expiresInConfig);
@@ -102,43 +211,46 @@ export class AuthService {
     };
   }
 
-  async me(userId: string): Promise<AuthUserDto> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-    if (!user) {
-      throw new UnauthorizedException({
+  private async findOpenInvite(rawToken: string) {
+    const trimmed = rawToken?.trim();
+    if (!trimmed) {
+      throw new BadRequestException({
         error: {
-          code: 'UNAUTHORIZED',
-          message: 'Invalid or missing authentication token',
+          code: 'INVITE_INVALID',
+          message: 'Invite token is invalid or expired',
         },
       });
     }
-    if (user.status === 'inactive') {
-      throw new UnauthorizedException({
-        error: {
-          code: 'USER_INACTIVE',
-          message: 'User account is inactive',
-        },
-      });
-    }
-    return this.toAuthUserDto(user);
-  }
 
-  toLoginActivityDto(row: {
-    id: string;
-    userId: string;
-    success: boolean;
-    ipAddress: string | null;
-    createdAt: Date;
-  }): LoginActivityDto {
-    return {
-      id: row.id,
-      userId: row.userId,
-      success: row.success,
-      ipAddress: row.ipAddress,
-      createdAt: row.createdAt.toISOString(),
-    };
+    const invite = await this.prisma.userInvite.findUnique({
+      where: { tokenLookup: tokenLookupKey(trimmed) },
+      include: { user: true },
+    });
+
+    if (
+      !invite ||
+      invite.usedAt ||
+      invite.expiresAt.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException({
+        error: {
+          code: 'INVITE_INVALID',
+          message: 'Invite token is invalid or expired',
+        },
+      });
+    }
+
+    const matches = await argon2.verify(invite.tokenHash, trimmed);
+    if (!matches || invite.user.status !== 'invited') {
+      throw new BadRequestException({
+        error: {
+          code: 'INVITE_INVALID',
+          message: 'Invite token is invalid or expired',
+        },
+      });
+    }
+
+    return invite;
   }
 
   private async recordLoginActivity(

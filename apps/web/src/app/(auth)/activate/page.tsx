@@ -1,28 +1,38 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import type { ActivatePreviewDto, LoginResponseData } from '@opsflow/shared';
+import { API_PATHS } from '@opsflow/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { setAccessToken } from '@/lib/auth-token';
-import type { LoginResponseData } from '@opsflow/shared';
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: 'Admin',
+  manager: 'Manager',
+  staff: 'Staff',
+};
 
 /**
- * DS-AUTH-ACTIVATE — invite token activation UI.
- * API endpoint is not yet in shared contracts; posts to `/api/v1/auth/activate`
- * when available (ui-001 plan: stub until access invite API lands).
+ * DS-AUTH-ACTIVATE — invite token activation UI (access-008).
  */
 function ActivateForm() {
   const router = useRouter();
   const search = useSearchParams();
   const token = search.get('token') ?? '';
 
-  const [name] = useState(() => search.get('name') ?? '—');
-  const [email] = useState(() => search.get('email') ?? '—');
-  const [role] = useState(() => search.get('role') ?? '—');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  const previewQuery = useQuery({
+    queryKey: ['auth', 'activate-preview', token],
+    enabled: !!token,
+    retry: false,
+    queryFn: () =>
+      apiFetch<ActivatePreviewDto>(API_PATHS.authActivatePreview(token)),
+  });
 
   const activateMutation = useMutation({
     mutationFn: async () => {
@@ -39,7 +49,7 @@ function ActivateForm() {
       if (password !== confirm) {
         throw new ApiError(400, 'VALIDATION_ERROR', 'Passwords do not match');
       }
-      return apiFetch<LoginResponseData>('/api/v1/auth/activate', {
+      return apiFetch<LoginResponseData>(API_PATHS.authActivate, {
         method: 'POST',
         body: JSON.stringify({ token, password }),
       });
@@ -63,6 +73,14 @@ function ActivateForm() {
     activateMutation.mutate();
   }
 
+  const preview = previewQuery.data;
+  const previewError =
+    previewQuery.error instanceof ApiError
+      ? previewQuery.error.message
+      : previewQuery.isError
+        ? 'Invite token is invalid or expired'
+        : null;
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-opsflow-auth-bg px-4 py-12">
       <div className="mb-8 text-center">
@@ -80,60 +98,90 @@ function ActivateForm() {
           Set a password to activate your account
         </p>
 
-        <dl className="mt-6 grid gap-3 rounded-card bg-opsflow-page-bg p-4 text-sm">
-          <div>
-            <dt className="text-opsflow-text-muted">Name</dt>
-            <dd className="font-medium text-opsflow-text-primary">{name}</dd>
-          </div>
-          <div>
-            <dt className="text-opsflow-text-muted">Email</dt>
-            <dd className="font-medium text-opsflow-text-primary">{email}</dd>
-          </div>
-          <div>
-            <dt className="text-opsflow-text-muted">Role</dt>
-            <dd className="font-medium text-opsflow-text-primary">{role}</dd>
-          </div>
-        </dl>
+        {!token ? (
+          <p role="alert" className="mt-6 text-sm text-opsflow-danger">
+            Activation token is missing. Open the invite link from your admin.
+          </p>
+        ) : null}
 
-        <form onSubmit={onSubmit} className="mt-6 grid gap-4">
-          <label className="grid gap-1.5 text-sm font-medium">
-            Password
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={8}
-              className="opsflow-input"
-              placeholder="At least 8 characters"
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-medium">
-            Confirm password
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              required
-              minLength={8}
-              className="opsflow-input"
-            />
-          </label>
-          {formError ? (
-            <p role="alert" className="text-sm text-opsflow-danger">
-              {formError}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={activateMutation.isPending}
-            className="opsflow-btn-primary w-full"
-          >
-            {activateMutation.isPending ? 'Activating…' : 'Activate account'}
-          </button>
-        </form>
+        {token && previewQuery.isLoading ? (
+          <p className="mt-6 text-sm text-opsflow-text-secondary">
+            Loading invite…
+          </p>
+        ) : null}
+
+        {token && previewError ? (
+          <p role="alert" className="mt-6 text-sm text-opsflow-danger">
+            {previewError}
+          </p>
+        ) : null}
+
+        {preview ? (
+          <>
+            <dl className="mt-6 grid gap-3 rounded-card bg-opsflow-page-bg p-4 text-sm">
+              <div>
+                <dt className="text-opsflow-text-muted">Name</dt>
+                <dd className="font-medium text-opsflow-text-primary">
+                  {preview.name}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-opsflow-text-muted">Email</dt>
+                <dd className="font-medium text-opsflow-text-primary">
+                  {preview.email}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-opsflow-text-muted">Role</dt>
+                <dd className="font-medium text-opsflow-text-primary">
+                  {preview.roleCode
+                    ? ROLE_LABELS[preview.roleCode] ?? preview.roleCode
+                    : '—'}
+                </dd>
+              </div>
+            </dl>
+
+            <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+              <label className="grid gap-1.5 text-sm font-medium">
+                Password
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  className="opsflow-input"
+                  placeholder="At least 8 characters"
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-medium">
+                Confirm password
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  required
+                  minLength={8}
+                  className="opsflow-input"
+                />
+              </label>
+              {formError ? (
+                <p role="alert" className="text-sm text-opsflow-danger">
+                  {formError}
+                </p>
+              ) : null}
+              <button
+                type="submit"
+                disabled={activateMutation.isPending}
+                className="opsflow-btn-primary w-full"
+              >
+                {activateMutation.isPending ? 'Activating…' : 'Activate account'}
+              </button>
+            </form>
+          </>
+        ) : null}
       </div>
 
       <p className="mt-6 text-center text-sm text-opsflow-text-muted">© OpsFlow</p>

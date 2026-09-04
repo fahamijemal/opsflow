@@ -8,19 +8,36 @@ import type {
   AuthUserDto,
   ChangePasswordRequest,
   CreateUserRequest,
+  InviteUserRequest,
+  InviteUserResponse,
   LoginActivityDto,
   PaginatedMeta,
   RoleCode,
   UpdateMeRequest,
   UpdateUserRequest,
   UserStatus,
+  UserStatusPatch,
 } from '@opsflow/shared';
-import { isRoleCode, isUserStatus } from '@opsflow/shared';
+import { isRoleCode, isUserStatusPatch } from '@opsflow/shared';
 import * as argon2 from 'argon2';
+import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../foundation/audit/audit.service';
 import { AuthService } from '../foundation/auth/auth.service';
+import { MailService } from '../foundation/mail/mail.service';
+
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function tokenLookupKey(rawToken: string): string {
+  return createHash('sha256').update(rawToken).digest('hex');
+}
+
+function buildActivationUrl(rawToken: string): string {
+  const path = `/activate?token=${encodeURIComponent(rawToken)}`;
+  const origin = process.env.WEB_ORIGIN?.trim().replace(/\/$/, '');
+  return origin ? `${origin}${path}` : path;
+}
 
 @Injectable()
 export class UsersService {
@@ -28,6 +45,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
     private readonly auditService: AuditService,
+    private readonly mailService: MailService,
   ) {}
 
   async list(
@@ -241,6 +259,126 @@ export class UsersService {
     await this.auditService.record({ actorUserId: userId, action: 'user.password_changed', resourceType: 'user', resourceId: userId, metadata: {} });
   }
 
+  async invite(
+    actorUserId: string,
+    body: InviteUserRequest,
+  ): Promise<InviteUserResponse> {
+    const email = body.email?.trim().toLowerCase();
+    const displayName = (body.name ?? body.displayName)?.trim();
+    const roleCode = this.parseRequiredRole(body.roleCode);
+    const phone = this.optionalText(body.phone);
+    const department = this.optionalText(body.department);
+
+    if (!email || !displayName) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'email, name (or displayName), and roleCode are required',
+        },
+      });
+    }
+
+    const unusablePassword = randomBytes(32).toString('hex');
+    const passwordHash = await argon2.hash(unusablePassword, {
+      type: argon2.argon2id,
+    });
+
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          email,
+          displayName,
+          passwordHash,
+          phone,
+          department,
+          role: roleCode,
+          status: 'invited',
+          isPlatformAdmin: false,
+        },
+      });
+
+      const invite = await this.createInviteToken(user.id, actorUserId);
+      const activationUrl = buildActivationUrl(invite.rawToken);
+      const emailSent = await this.mailService.sendInviteEmail({
+        to: email,
+        displayName,
+        activationUrl,
+        expiresAt: invite.expiresAt,
+      });
+
+      await this.auditService.record({
+        actorUserId,
+        action: 'user.invited',
+        resourceType: 'user',
+        resourceId: user.id,
+        metadata: { email, roleCode, displayName, emailSent },
+      });
+
+      return {
+        user: this.authService.toAuthUserDto(user),
+        activationUrl,
+        expiresAt: invite.expiresAt.toISOString(),
+        emailSent,
+      };
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new ConflictException({
+          error: {
+            code: 'EMAIL_TAKEN',
+            message: 'A user with this email already exists',
+          },
+        });
+      }
+      throw err;
+    }
+  }
+
+  async resendInvite(
+    actorUserId: string,
+    userId: string,
+  ): Promise<InviteUserResponse> {
+    const user = await this.findUser(userId);
+    if (user.status !== 'invited') {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Only invited users can receive a resent invite',
+        },
+      });
+    }
+
+    await this.prisma.userInvite.deleteMany({
+      where: { userId, usedAt: null },
+    });
+
+    const invite = await this.createInviteToken(user.id, actorUserId);
+    const activationUrl = buildActivationUrl(invite.rawToken);
+    const emailSent = await this.mailService.sendInviteEmail({
+      to: user.email,
+      displayName: user.displayName,
+      activationUrl,
+      expiresAt: invite.expiresAt,
+    });
+
+    await this.auditService.record({
+      actorUserId,
+      action: 'user.invite_resent',
+      resourceType: 'user',
+      resourceId: user.id,
+      metadata: { email: user.email, emailSent },
+    });
+
+    return {
+      user: this.authService.toAuthUserDto(user),
+      activationUrl,
+      expiresAt: invite.expiresAt.toISOString(),
+      emailSent,
+    };
+  }
+
   async updateRole(
     actorUserId: string,
     id: string,
@@ -275,7 +413,7 @@ export class UsersService {
   async updateStatus(
     actorUserId: string,
     id: string,
-    status: UserStatus,
+    status: UserStatus | UserStatusPatch,
   ): Promise<AuthUserDto> {
     if (actorUserId === id) {
       throw new BadRequestException({
@@ -285,7 +423,7 @@ export class UsersService {
         },
       });
     }
-    if (!isUserStatus(status)) {
+    if (!isUserStatusPatch(status)) {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_ERROR',
@@ -294,7 +432,16 @@ export class UsersService {
       });
     }
 
-    await this.findUser(id);
+    const existing = await this.findUser(id);
+    if (existing.status === 'invited' && status === 'active') {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message:
+            'Invited users must activate via invite token (or set a password first)',
+        },
+      });
+    }
 
     const user = await this.prisma.user.update({
       where: { id },
@@ -310,6 +457,34 @@ export class UsersService {
     });
 
     return this.authService.toAuthUserDto(user);
+  }
+
+  private async createInviteToken(userId: string, createdByUserId: string) {
+    const rawToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+    const tokenHash = await argon2.hash(rawToken, { type: argon2.argon2id });
+    await this.prisma.userInvite.create({
+      data: {
+        userId,
+        createdByUserId,
+        tokenLookup: tokenLookupKey(rawToken),
+        tokenHash,
+        expiresAt,
+      },
+    });
+    return { rawToken, expiresAt };
+  }
+
+  private parseRequiredRole(roleCode: RoleCode | null | undefined): RoleCode {
+    if (!isRoleCode(roleCode)) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'roleCode must be admin, manager, or staff',
+        },
+      });
+    }
+    return roleCode;
   }
 
   private parseOptionalRole(

@@ -35,6 +35,16 @@ function createService() {
     createdAt: Date;
   }> = [];
 
+  const invites: Array<{
+    id: string;
+    userId: string;
+    createdByUserId: string;
+    tokenLookup: string;
+    tokenHash: string;
+    expiresAt: Date;
+    usedAt: Date | null;
+  }> = [];
+
   const prisma = {
     user: {
       count: async () => users.length,
@@ -72,6 +82,40 @@ function createService() {
         if (!row) throw new Error('missing');
         Object.assign(row, data, { updatedAt: new Date() });
         return row;
+      },
+    },
+    userInvite: {
+      create: async ({
+        data,
+      }: {
+        data: {
+          userId: string;
+          createdByUserId: string;
+          tokenLookup: string;
+          tokenHash: string;
+          expiresAt: Date;
+        };
+      }) => {
+        invites.push({
+          id: `invite-${invites.length + 1}`,
+          ...data,
+          usedAt: null,
+        });
+        return invites[invites.length - 1];
+      },
+      deleteMany: async ({
+        where,
+      }: {
+        where: { userId: string; usedAt: null };
+      }) => {
+        const before = invites.length;
+        for (let i = invites.length - 1; i >= 0; i -= 1) {
+          const row = invites[i]!;
+          if (row.userId === where.userId && row.usedAt === null) {
+            invites.splice(i, 1);
+          }
+        }
+        return { count: before - invites.length };
       },
     },
     loginActivity: {
@@ -116,13 +160,17 @@ function createService() {
   } as unknown as AuthService;
 
   const auditService = { record: async () => undefined };
+  const mailService = {
+    sendInviteEmail: async () => false,
+  };
 
   const service = new UsersService(
     prisma as never,
     authService,
     auditService as never,
+    mailService as never,
   );
-  return { service, users, activities };
+  return { service, users, activities, invites };
 }
 
 describe('UsersService', () => {
@@ -287,6 +335,63 @@ describe('UsersService', () => {
           20,
         ),
       (err: unknown) => err instanceof NotFoundException,
+    );
+  });
+
+  it('invites a user with invited status and activation URL', async () => {
+    const { service, users, invites } = createService();
+    const invited = await service.invite(ACTOR, {
+      email: 'invitee@dev.local',
+      displayName: 'Invitee',
+      roleCode: 'staff',
+    });
+    assert.equal(invited.user.status, 'invited');
+    assert.equal(users[0]?.status, 'invited');
+    assert.ok(invited.activationUrl.includes('/activate?token='));
+    assert.equal(invited.emailSent, false);
+    assert.equal(invites.length, 1);
+  });
+
+  it('resends invite only for invited users and replaces prior token', async () => {
+    const { service, invites } = createService();
+    const invited = await service.invite(ACTOR, {
+      email: 'resend@dev.local',
+      name: 'Resend Me',
+      roleCode: 'manager',
+    });
+    const firstUrl = invited.activationUrl;
+    assert.equal(invites.length, 1);
+    const resent = await service.resendInvite(ACTOR, invited.user.id);
+    assert.notEqual(resent.activationUrl, firstUrl);
+    assert.equal(invites.length, 1);
+
+    const active = await service.create(ACTOR, {
+      email: 'active@dev.local',
+      password: 'password1',
+      displayName: 'Active',
+    });
+    await assert.rejects(
+      () => service.resendInvite(ACTOR, active.id),
+      (err: unknown) => {
+        assert.equal(errorPayload(err).code, 'VALIDATION_ERROR');
+        return true;
+      },
+    );
+  });
+
+  it('rejects invited → active via status patch', async () => {
+    const { service } = createService();
+    const invited = await service.invite(ACTOR, {
+      email: 'patch@dev.local',
+      displayName: 'Patch Me',
+      roleCode: 'staff',
+    });
+    await assert.rejects(
+      () => service.updateStatus(ACTOR, invited.user.id, 'active'),
+      (err: unknown) => {
+        assert.equal(errorPayload(err).code, 'VALIDATION_ERROR');
+        return true;
+      },
     );
   });
 });

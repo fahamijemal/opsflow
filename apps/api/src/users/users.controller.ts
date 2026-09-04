@@ -14,6 +14,7 @@ import {
 import type {
   ChangePasswordRequest,
   CreateUserRequest,
+  InviteUserRequest,
   UpdateMeRequest,
   UpdateUserRequest,
   UpdateUserRoleRequest,
@@ -56,6 +57,17 @@ export class UsersController {
     return { data };
   }
 
+  @Post('invite')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermissions('users:write')
+  async invite(
+    @CurrentUser() user: RequestUser,
+    @Body() body: InviteUserRequest,
+  ) {
+    const data = await this.usersService.invite(user.userId, body);
+    return { data };
+  }
+
   @Patch('me')
   async updateMe(
     @CurrentUser() user: RequestUser,
@@ -82,6 +94,17 @@ export class UsersController {
     const page = Math.max(1, Number(pageRaw) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(pageSizeRaw) || 20));
     return this.usersService.listLoginActivity(id, page, pageSize);
+  }
+
+  @Post(':id/resend-invite')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('users:write')
+  async resendInvite(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const data = await this.usersService.resendInvite(user.userId, id);
+    return { data };
   }
 
   @Get(':id')

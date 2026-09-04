@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AuthUserDto,
   CreateUserRequest,
+  InviteUserRequest,
+  InviteUserResponse,
   RoleCode,
   RoleDto,
   UserStatus,
@@ -31,18 +33,26 @@ const ROLE_LABELS: Record<RoleCode, string> = {
   staff: 'Staff',
 };
 
+function statusLabel(status: UserStatus): string {
+  if (status === 'inactive') return 'Deactivated';
+  if (status === 'invited') return 'Invited';
+  return 'Active';
+}
+
 export default function UsersPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const pageSize = 20;
+  const [mode, setMode] = useState<'invite' | 'create' | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [department, setDepartment] = useState('');
-  const [roleCode, setRoleCode] = useState<RoleCode | ''>('');
+  const [roleCode, setRoleCode] = useState<RoleCode | ''>('staff');
   const [formError, setFormError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [lastInvite, setLastInvite] = useState<InviteUserResponse | null>(null);
+  const [copyHint, setCopyHint] = useState<string | null>(null);
   const [editingUser, setEditingUser] = useState<AuthUserDto | null>(null);
 
   const meQuery = useQuery({
@@ -69,6 +79,39 @@ export default function UsersPage() {
     queryFn: () => apiFetch<RoleDto[]>(API_PATHS.roles),
   });
 
+  function resetFormFields() {
+    setEmail('');
+    setPassword('');
+    setDisplayName('');
+    setPhone('');
+    setDepartment('');
+    setRoleCode('staff');
+    setFormError(null);
+  }
+
+  const inviteMutation = useMutation({
+    mutationFn: async (body: InviteUserRequest) => {
+      return apiFetch<InviteUserResponse>(API_PATHS.usersInvite, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    },
+    onSuccess: async (data) => {
+      resetFormFields();
+      setMode(null);
+      setLastInvite(data);
+      setCopyHint(null);
+      await queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (err: unknown) => {
+      if (err instanceof ApiError) {
+        setFormError(err.message);
+        return;
+      }
+      setFormError('Failed to invite user');
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: async (body: CreateUserRequest) => {
       return apiFetch<AuthUserDto>(API_PATHS.users, {
@@ -77,14 +120,8 @@ export default function UsersPage() {
       });
     },
     onSuccess: async () => {
-      setEmail('');
-      setPassword('');
-      setDisplayName('');
-      setPhone('');
-      setDepartment('');
-      setRoleCode('');
-      setFormError(null);
-      setShowForm(false);
+      resetFormFields();
+      setMode(null);
       await queryClient.invalidateQueries({ queryKey: ['users'] });
     },
     onError: (err: unknown) => {
@@ -93,6 +130,18 @@ export default function UsersPage() {
         return;
       }
       setFormError('Failed to create user');
+    },
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiFetch<InviteUserResponse>(API_PATHS.userResendInvite(id), {
+        method: 'POST',
+      });
+    },
+    onSuccess: (data) => {
+      setLastInvite(data);
+      setCopyHint(null);
     },
   });
 
@@ -120,7 +169,7 @@ export default function UsersPage() {
       status,
     }: {
       id: string;
-      status: UserStatus;
+      status: 'active' | 'inactive';
     }) => {
       return apiFetch<AuthUserDto>(API_PATHS.userStatus(id), {
         method: 'PATCH',
@@ -132,7 +181,23 @@ export default function UsersPage() {
     },
   });
 
-  function onSubmit(e: FormEvent) {
+  function onInviteSubmit(e: FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    if (!roleCode) {
+      setFormError('Role is required');
+      return;
+    }
+    inviteMutation.mutate({
+      email,
+      displayName,
+      roleCode,
+      phone: phone || null,
+      department: department || null,
+    });
+  }
+
+  function onCreateSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
     const body: CreateUserRequest = {
@@ -144,6 +209,17 @@ export default function UsersPage() {
     };
     if (roleCode) body.roleCode = roleCode;
     createMutation.mutate(body);
+  }
+
+  async function copyActivationUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(
+        url.startsWith('http') ? url : `${window.location.origin}${url}`,
+      );
+      setCopyHint('Copied activation URL');
+    } catch {
+      setCopyHint('Could not copy — select the URL manually');
+    }
   }
 
   if (!meQuery.data) {
@@ -167,21 +243,165 @@ export default function UsersPage() {
         subtitle="Manage team access and permissions across the suite."
         actions={
           canWrite ? (
-            <button
-              type="button"
-              className="opsflow-btn-gold"
-              onClick={() => setShowForm(true)}
-            >
-              + Add user
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="opsflow-btn-gold"
+                onClick={() => {
+                  setMode('invite');
+                  setFormError(null);
+                }}
+              >
+                + Invite user
+              </button>
+              <button
+                type="button"
+                className="text-sm text-opsflow-text-secondary hover:underline"
+                onClick={() => {
+                  setMode('create');
+                  setFormError(null);
+                }}
+              >
+                Add with password
+              </button>
+            </div>
           ) : null
         }
       />
 
-      {showForm && canWrite ? (
+      {lastInvite ? (
+        <section className="opsflow-card mb-6 border-opsflow-sidebar-accent/30">
+          <h2 className="mb-2 text-base font-semibold">Activation link</h2>
+          <p className="mb-3 text-sm text-opsflow-text-secondary">
+            {lastInvite.emailSent
+              ? `Invite email sent to ${lastInvite.user.email}. You can still copy the link below.`
+              : `Copy and share this one-time link with ${lastInvite.user.email} (email was not sent — configure SMTP or share manually).`}{' '}
+            It expires {new Date(lastInvite.expiresAt).toLocaleString()}.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              className="opsflow-input flex-1 font-mono text-xs"
+              readOnly
+              value={
+                lastInvite.activationUrl.startsWith('http')
+                  ? lastInvite.activationUrl
+                  : typeof window !== 'undefined'
+                    ? `${window.location.origin}${lastInvite.activationUrl}`
+                    : lastInvite.activationUrl
+              }
+            />
+            <button
+              type="button"
+              className="opsflow-btn-primary shrink-0"
+              onClick={() => void copyActivationUrl(lastInvite.activationUrl)}
+            >
+              Copy URL
+            </button>
+            <button
+              type="button"
+              className="text-sm text-opsflow-text-secondary hover:underline"
+              onClick={() => {
+                setLastInvite(null);
+                setCopyHint(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+          {copyHint ? (
+            <p className="mt-2 text-sm text-opsflow-success">{copyHint}</p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {mode === 'invite' && canWrite ? (
         <section className="opsflow-card mb-6">
-          <h2 className="mb-4 text-base font-semibold">Create user</h2>
-          <form onSubmit={onSubmit} className="grid max-w-xl gap-3">
+          <h2 className="mb-4 text-base font-semibold">Invite user</h2>
+          <form onSubmit={onInviteSubmit} className="grid max-w-xl gap-3">
+            <label className="grid gap-1 text-sm font-medium">
+              Name
+              <input
+                className="opsflow-input"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                required
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Email
+              <input
+                className="opsflow-input"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Phone
+              <input
+                className="opsflow-input"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Department
+              <input
+                className="opsflow-input"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Role
+              <select
+                className="opsflow-input"
+                value={roleCode}
+                onChange={(e) => setRoleCode(e.target.value as RoleCode)}
+                required
+              >
+                {roleOptions.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.name ?? r.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {formError ? (
+              <p role="alert" className="m-0 text-sm text-opsflow-danger">
+                {formError}
+              </p>
+            ) : null}
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={inviteMutation.isPending}
+                className="opsflow-btn-primary"
+              >
+                {inviteMutation.isPending ? 'Inviting…' : 'Send invite'}
+              </button>
+              <button
+                type="button"
+                className="text-sm text-opsflow-text-secondary hover:underline"
+                onClick={() => {
+                  setMode(null);
+                  setFormError(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
+
+      {mode === 'create' && canWrite ? (
+        <section className="opsflow-card mb-6">
+          <h2 className="mb-4 text-base font-semibold">
+            Add user with password
+          </h2>
+          <form onSubmit={onCreateSubmit} className="grid max-w-xl gap-3">
             <label className="grid gap-1 text-sm font-medium">
               Name
               <input
@@ -260,7 +480,7 @@ export default function UsersPage() {
                 type="button"
                 className="text-sm text-opsflow-text-secondary hover:underline"
                 onClick={() => {
-                  setShowForm(false);
+                  setMode(null);
                   setFormError(null);
                 }}
               >
@@ -272,7 +492,11 @@ export default function UsersPage() {
       ) : null}
 
       {editingUser && canWrite ? (
-        <UserEditForm user={editingUser} onClose={() => setEditingUser(null)} onSaved={() => queryClient.invalidateQueries({ queryKey: ['users'] })} />
+        <UserEditForm
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onSaved={() => queryClient.invalidateQueries({ queryKey: ['users'] })}
+        />
       ) : null}
 
       {usersQuery.isLoading ? (
@@ -351,9 +575,7 @@ export default function UsersPage() {
                     )}
                   </td>
                   <td className={dataTableCellClassName}>
-                    <StatusBadge
-                      status={u.status === 'inactive' ? 'Deactivated' : 'Active'}
-                    />
+                    <StatusBadge status={statusLabel(u.status)} />
                   </td>
                   <td className={dataTableCellClassName}>
                     <div className="flex flex-wrap gap-3 text-sm">
@@ -364,24 +586,75 @@ export default function UsersPage() {
                         Activity
                       </Link>
                       {canWrite ? (
-                        <button type="button" className="text-opsflow-sidebar-accent hover:underline" onClick={() => setEditingUser(u)}>Edit</button>
+                        <button
+                          type="button"
+                          className="text-opsflow-sidebar-accent hover:underline"
+                          onClick={() => setEditingUser(u)}
+                        >
+                          Edit
+                        </button>
                       ) : null}
-                      {canWrite && u.id !== meQuery.data.id ? (
+                      {canWrite && u.status === 'invited' ? (
+                        <button
+                          type="button"
+                          className="text-opsflow-sidebar-accent hover:underline disabled:opacity-50"
+                          disabled={resendMutation.isPending}
+                          onClick={() => resendMutation.mutate(u.id)}
+                        >
+                          Resend invite
+                        </button>
+                      ) : null}
+                      {canWrite &&
+                      u.id !== meQuery.data.id &&
+                      u.status !== 'invited' ? (
                         <button
                           type="button"
                           className="text-opsflow-danger hover:underline disabled:opacity-50"
                           disabled={statusMutation.isPending}
                           onClick={() => {
-                            if (!window.confirm(u.status === 'inactive' ? 'Restore this user access?' : 'Remove this user access?')) return;
+                            if (
+                              !window.confirm(
+                                u.status === 'inactive'
+                                  ? 'Restore this user access?'
+                                  : 'Remove this user access?',
+                              )
+                            ) {
+                              return;
+                            }
                             statusMutation.mutate({
                               id: u.id,
                               status:
                                 u.status === 'inactive' ? 'active' : 'inactive',
                             });
                           }}
-
                         >
-                          {u.status === 'inactive' ? 'Restore access' : 'Remove access'}
+                          {u.status === 'inactive'
+                            ? 'Restore access'
+                            : 'Remove access'}
+                        </button>
+                      ) : null}
+                      {canWrite &&
+                      u.id !== meQuery.data.id &&
+                      u.status === 'invited' ? (
+                        <button
+                          type="button"
+                          className="text-opsflow-danger hover:underline disabled:opacity-50"
+                          disabled={statusMutation.isPending}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                'Deactivate this invited user?',
+                              )
+                            ) {
+                              return;
+                            }
+                            statusMutation.mutate({
+                              id: u.id,
+                              status: 'inactive',
+                            });
+                          }}
+                        >
+                          Deactivate
                         </button>
                       ) : null}
                     </div>
