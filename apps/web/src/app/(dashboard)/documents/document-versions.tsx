@@ -2,22 +2,9 @@
 
 import React, { useState } from 'react';
 import type { DocumentVersionDto } from '@opsflow/shared';
-import {
-  createColumnHelper,
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table';
 import { ApiError, apiDownload } from '@/lib/api';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import {
-  DataTableShell,
-  dataTableCellClassName,
-  dataTableClassName,
-  dataTableHeadClassName,
-} from '@/components/ui/DataTable';
-
-const columnHelper = createColumnHelper<DocumentVersionDto>();
+import { formatBytes } from './document-link';
 
 export function DocumentVersionsTable({
   rows,
@@ -28,103 +15,70 @@ export function DocumentVersionsTable({
 }) {
   const [error, setError] = useState<string | null>(null);
 
-  const columns = [
-    columnHelper.accessor('versionNumber', {
-      header: 'Version',
-      cell: (info) => {
-        const n = info.getValue();
-        return (
-          <span className="inline-flex items-center gap-2">
-            {`v${n}`}
-            {currentVersion !== undefined && n === currentVersion ? (
-              <StatusBadge status="CURRENT" />
-            ) : null}
-          </span>
-        );
-      },
-    }),
-    columnHelper.accessor('uploadedBy', { header: 'Uploaded by' }),
-    columnHelper.accessor('createdAt', {
-      header: 'Date',
-      cell: (info) => new Date(info.getValue()).toLocaleString(),
-    }),
-    columnHelper.display({
-      id: 'download',
-      header: 'Download',
-      cell: (info) => {
-        const row = info.row.original;
-        return (
-          <button
-            type="button"
-            className="text-sm text-opsflow-sidebar-accent hover:underline"
-            onClick={async () => {
-              setError(null);
-              try {
-                await apiDownload(
-                  row.fileUrl,
-                  `document-v${row.versionNumber}`,
-                );
-              } catch (err) {
-                setError(
-                  err instanceof ApiError
-                    ? err.message
-                    : 'Download failed',
-                );
-              }
-            }}
-          >
-            Download
-          </button>
-        );
-      },
-    }),
-  ];
-
-  const table = useReactTable({
-    data: rows,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  });
-
   return (
-    <div>
+    <div className="opsflow-card">
       {error ? (
         <p role="alert" className="mb-3 text-sm text-opsflow-danger">
           {error}
         </p>
       ) : null}
-      <DataTableShell>
-        <table className={dataTableClassName}>
-          <thead>
-            {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
-                {group.headers.map((header) => (
-                  <th key={header.id} className={dataTableHeadClassName}>
-                    {flexRender(
-                      header.column.columnDef.header,
-                      header.getContext(),
-                    )}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.map((row) => (
-              <tr key={row.id} className="hover:bg-opsflow-page-bg/80">
-                {row.getVisibleCells().map((cell) => (
-                  <td key={cell.id} className={dataTableCellClassName}>
-                    {flexRender(
-                      cell.column.columnDef.cell,
-                      cell.getContext(),
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </DataTableShell>
+      <ol className="m-0 list-none space-y-0 p-0">
+        {rows.map((row) => {
+          const isCurrent =
+            currentVersion !== undefined && row.versionNumber === currentVersion;
+          return (
+            <li
+              key={row.id}
+              className="flex gap-3 border-b border-opsflow-border py-4 last:border-0"
+            >
+              <div
+                className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-opsflow-page-bg text-xs font-semibold text-opsflow-text-secondary"
+                aria-hidden
+              >
+                v{row.versionNumber}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">
+                    {`Version ${row.versionNumber}.0`}
+                  </span>
+                  {isCurrent ? <StatusBadge status="CURRENT" /> : null}
+                </div>
+                <div className="mt-1 text-sm text-opsflow-text-secondary">
+                  {new Date(row.createdAt).toLocaleString()} ·{' '}
+                  {formatBytes(row.sizeBytes)}
+                  {row.originalFilename ? ` · ${row.originalFilename}` : ''}
+                </div>
+                <div className="mt-1 text-sm text-opsflow-text-muted">
+                  Uploaded by {row.uploadedByName || row.uploadedBy}
+                </div>
+                <button
+                  type="button"
+                  className="mt-2 text-sm text-opsflow-sidebar-accent hover:underline"
+                  onClick={async () => {
+                    setError(null);
+                    try {
+                      await apiDownload(
+                        row.fileUrl,
+                        row.originalFilename ||
+                          `document-v${row.versionNumber}`,
+                      );
+                    } catch (err) {
+                      setError(
+                        err instanceof ApiError
+                          ? err.message
+                          : 'Download failed',
+                      );
+                    }
+                  }}
+                >
+                  Download
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

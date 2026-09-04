@@ -1,9 +1,21 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AuthUserDto, DocumentDto } from '@opsflow/shared';
-import { API_PATHS, DOCUMENT_LINK_ENTITY_TYPES, FILE_MAX_BYTES } from '@opsflow/shared';
-import { useState, type FormEvent } from 'react';
+import type {
+  AuthUserDto,
+  ClientDto,
+  DocumentDto,
+  PropertyDto,
+  WorkflowInstanceDto,
+} from '@opsflow/shared';
+import {
+  API_PATHS,
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_LINK_ENTITY_TYPES,
+  FILE_MAX_BYTES,
+} from '@opsflow/shared';
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ApiError, apiFetch, apiFetchPaginated, apiUpload } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth-token';
 import { FilterBar } from '@/components/ui/FilterBar';
@@ -11,8 +23,9 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { TablePaginationFooter } from '@/components/ui/TablePagination';
 import { DocumentsTable } from './documents-table';
 
-export default function DocumentsPage() {
+function DocumentsPageInner() {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [category, setCategory] = useState('');
@@ -30,6 +43,7 @@ export default function DocumentsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
+  const [prefillReady, setPrefillReady] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
@@ -41,6 +55,76 @@ export default function DocumentsPage() {
     meQuery.data?.permissions.includes('documents:write') ?? false;
   const canRead =
     meQuery.data?.permissions.includes('documents:read') ?? false;
+  const canReadProperties =
+    meQuery.data?.permissions.includes('properties:read') ?? false;
+  const canReadClients =
+    meQuery.data?.permissions.includes('clients:read') ?? false;
+  const canReadWorkflows =
+    meQuery.data?.permissions.includes('workflows:read') ?? false;
+
+  useEffect(() => {
+    if (prefillReady) return;
+    const upload = searchParams.get('upload') === '1';
+    const type = searchParams.get('linkedEntityType')?.trim() ?? '';
+    const id = searchParams.get('linkedEntityId')?.trim() ?? '';
+    const cat = searchParams.get('category')?.trim() ?? '';
+    if (type && id) {
+      setUploadLinkType(type);
+      setUploadLinkId(id);
+      setLinkType(type);
+      setLinkId(id);
+      setAppliedLinkType(type);
+      setAppliedLinkId(id);
+    }
+    if (cat) {
+      setUploadCategory(cat);
+      setCategory(cat);
+      setAppliedCategory(cat);
+    }
+    if (upload && canWrite) {
+      setShowUpload(true);
+    }
+    setPrefillReady(true);
+  }, [searchParams, canWrite, prefillReady]);
+
+  const propertiesQuery = useQuery({
+    queryKey: ['properties', { page: 1, pageSize: 100 }],
+    enabled: canRead && canReadProperties,
+    queryFn: () =>
+      apiFetchPaginated<PropertyDto>(
+        `${API_PATHS.properties}?page=1&pageSize=100`,
+      ),
+  });
+
+  const clientsQuery = useQuery({
+    queryKey: ['clients', { page: 1, pageSize: 100 }],
+    enabled: canRead && canReadClients,
+    queryFn: () =>
+      apiFetchPaginated<ClientDto>(`${API_PATHS.clients}?page=1&pageSize=100`),
+  });
+
+  const workflowsQuery = useQuery({
+    queryKey: ['workflows', 'instances', { page: 1, pageSize: 50 }],
+    enabled: canRead && canReadWorkflows,
+    queryFn: () =>
+      apiFetchPaginated<WorkflowInstanceDto>(
+        `${API_PATHS.workflowInstances}?page=1&pageSize=50`,
+      ),
+  });
+
+  const linkLabels = useMemo(() => {
+    const labels: Record<string, string> = {};
+    for (const p of propertiesQuery.data?.data ?? []) {
+      labels[`Property:${p.id}`] = p.name;
+    }
+    for (const c of clientsQuery.data?.data ?? []) {
+      labels[`Client:${c.id}`] = c.name;
+    }
+    for (const w of workflowsQuery.data?.data ?? []) {
+      labels[`WorkflowInstance:${w.id}`] = w.templateName || w.id;
+    }
+    return labels;
+  }, [propertiesQuery.data, clientsQuery.data, workflowsQuery.data]);
 
   const listQuery = useQuery({
     queryKey: [
@@ -137,6 +221,69 @@ export default function DocumentsPage() {
     uploadMutation.mutate();
   }
 
+  function renderEntityPicker(
+    type: string,
+    value: string,
+    onChange: (id: string) => void,
+  ) {
+    if (type === 'Property' && canReadProperties) {
+      return (
+        <select
+          className="opsflow-input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">Select property…</option>
+          {(propertiesQuery.data?.data ?? []).map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    if (type === 'Client' && canReadClients) {
+      return (
+        <select
+          className="opsflow-input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">Select client…</option>
+          {(clientsQuery.data?.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    if (type === 'WorkflowInstance' && canReadWorkflows) {
+      return (
+        <select
+          className="opsflow-input"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">Select workflow…</option>
+          {(workflowsQuery.data?.data ?? []).map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.templateName || w.id}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    return (
+      <input
+        className="opsflow-input"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Entity UUID"
+      />
+    );
+  }
+
   if (!meQuery.data) {
     return <p className="text-opsflow-text-secondary">Loading…</p>;
   }
@@ -187,12 +334,19 @@ export default function DocumentsPage() {
             </label>
             <label className="grid gap-1 text-sm font-medium">
               Category
-              <input
+              <select
                 className="opsflow-input"
                 value={uploadCategory}
                 onChange={(e) => setUploadCategory(e.target.value)}
                 required
-              />
+              >
+                <option value="">Select category…</option>
+                {DOCUMENT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="grid gap-1 text-sm font-medium">
               File
@@ -207,7 +361,10 @@ export default function DocumentsPage() {
               <select
                 className="opsflow-input"
                 value={uploadLinkType}
-                onChange={(e) => setUploadLinkType(e.target.value)}
+                onChange={(e) => {
+                  setUploadLinkType(e.target.value);
+                  setUploadLinkId('');
+                }}
               >
                 <option value="">None</option>
                 {DOCUMENT_LINK_ENTITY_TYPES.map((type) => (
@@ -217,14 +374,12 @@ export default function DocumentsPage() {
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-sm font-medium">
-              Linked entity id (optional)
-              <input
-                className="opsflow-input"
-                value={uploadLinkId}
-                onChange={(e) => setUploadLinkId(e.target.value)}
-              />
-            </label>
+            {uploadLinkType ? (
+              <label className="grid gap-1 text-sm font-medium">
+                Linked entity
+                {renderEntityPicker(uploadLinkType, uploadLinkId, setUploadLinkId)}
+              </label>
+            ) : null}
             {formError ? (
               <p role="alert" className="m-0 text-sm text-opsflow-danger">
                 {formError}
@@ -266,18 +421,28 @@ export default function DocumentsPage() {
           </label>
           <label className="grid gap-1 text-xs font-medium text-opsflow-text-secondary">
             Category
-            <input
+            <select
               className="opsflow-input"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-            />
+            >
+              <option value="">Any</option>
+              {DOCUMENT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="grid gap-1 text-xs font-medium text-opsflow-text-secondary">
             Linked type
             <select
               className="opsflow-input"
               value={linkType}
-              onChange={(e) => setLinkType(e.target.value)}
+              onChange={(e) => {
+                setLinkType(e.target.value);
+                setLinkId('');
+              }}
             >
               <option value="">Any</option>
               {DOCUMENT_LINK_ENTITY_TYPES.map((type) => (
@@ -287,14 +452,12 @@ export default function DocumentsPage() {
               ))}
             </select>
           </label>
-          <label className="grid gap-1 text-xs font-medium text-opsflow-text-secondary">
-            Linked id
-            <input
-              className="opsflow-input"
-              value={linkId}
-              onChange={(e) => setLinkId(e.target.value)}
-            />
-          </label>
+          {linkType ? (
+            <label className="grid min-w-[180px] gap-1 text-xs font-medium text-opsflow-text-secondary">
+              Linked to
+              {renderEntityPicker(linkType, linkId, setLinkId)}
+            </label>
+          ) : null}
           <button type="submit" className="opsflow-btn-primary">
             Apply
           </button>
@@ -315,6 +478,7 @@ export default function DocumentsPage() {
       {!listQuery.isLoading && rows.length > 0 ? (
         <DocumentsTable
           rows={rows}
+          linkLabels={linkLabels}
           footer={
             meta ? (
               <TablePaginationFooter
@@ -329,5 +493,13 @@ export default function DocumentsPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+export default function DocumentsPage() {
+  return (
+    <Suspense fallback={<p className="text-opsflow-text-secondary">Loading…</p>}>
+      <DocumentsPageInner />
+    </Suspense>
   );
 }

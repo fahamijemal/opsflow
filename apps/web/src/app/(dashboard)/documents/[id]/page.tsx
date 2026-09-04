@@ -1,13 +1,19 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AuthUserDto, DocumentDto } from '@opsflow/shared';
-import { formatDocumentLink } from '../document-link';
+import type {
+  AuthUserDto,
+  ClientDto,
+  DocumentDto,
+  PropertyDto,
+  WorkflowInstanceDto,
+} from '@opsflow/shared';
+import { DocumentLinkCell } from '../document-link';
 import { API_PATHS, FILE_MAX_BYTES } from '@opsflow/shared';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ApiError, apiDownload, apiFetch, apiUpload } from '@/lib/api';
+import { ApiError, apiDownload, apiFetch, apiFetchPaginated, apiUpload } from '@/lib/api';
 import { getAccessToken } from '@/lib/auth-token';
 import { DocumentVersionsTable } from '../document-versions';
 import { CommentThread } from '@/components/comment-thread';
@@ -37,6 +43,12 @@ export default function DocumentDetailPage() {
     meQuery.data?.permissions.includes('comments:read') ?? false;
   const canWriteComments =
     meQuery.data?.permissions.includes('comments:write') ?? false;
+  const canReadProperties =
+    meQuery.data?.permissions.includes('properties:read') ?? false;
+  const canReadClients =
+    meQuery.data?.permissions.includes('clients:read') ?? false;
+  const canReadWorkflows =
+    meQuery.data?.permissions.includes('workflows:read') ?? false;
 
   const detailQuery = useQuery({
     queryKey: ['documents', documentId],
@@ -44,6 +56,60 @@ export default function DocumentDetailPage() {
     queryFn: () => apiFetch<DocumentDto>(API_PATHS.document(documentId)),
     retry: false,
   });
+
+  const propertiesQuery = useQuery({
+    queryKey: ['properties', { page: 1, pageSize: 100 }],
+    enabled: canRead && canReadProperties,
+    queryFn: () =>
+      apiFetchPaginated<PropertyDto>(
+        `${API_PATHS.properties}?page=1&pageSize=100`,
+      ),
+  });
+
+  const clientsQuery = useQuery({
+    queryKey: ['clients', { page: 1, pageSize: 100 }],
+    enabled: canRead && canReadClients,
+    queryFn: () =>
+      apiFetchPaginated<ClientDto>(`${API_PATHS.clients}?page=1&pageSize=100`),
+  });
+
+  const workflowsQuery = useQuery({
+    queryKey: ['workflows', 'instances', { page: 1, pageSize: 50 }],
+    enabled: canRead && canReadWorkflows,
+    queryFn: () =>
+      apiFetchPaginated<WorkflowInstanceDto>(
+        `${API_PATHS.workflowInstances}?page=1&pageSize=50`,
+      ),
+  });
+
+  const linkedLabel = useMemo(() => {
+    const doc = detailQuery.data;
+    if (!doc?.linkedEntityType || !doc.linkedEntityId) return null;
+    if (doc.linkedEntityType === 'Property') {
+      return (
+        propertiesQuery.data?.data.find((p) => p.id === doc.linkedEntityId)
+          ?.name ?? null
+      );
+    }
+    if (doc.linkedEntityType === 'Client') {
+      return (
+        clientsQuery.data?.data.find((c) => c.id === doc.linkedEntityId)
+          ?.name ?? null
+      );
+    }
+    if (doc.linkedEntityType === 'WorkflowInstance') {
+      return (
+        workflowsQuery.data?.data.find((w) => w.id === doc.linkedEntityId)
+          ?.templateName ?? null
+      );
+    }
+    return null;
+  }, [
+    detailQuery.data,
+    propertiesQuery.data,
+    clientsQuery.data,
+    workflowsQuery.data,
+  ]);
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
@@ -132,19 +198,18 @@ export default function DocumentDetailPage() {
 
   const doc = detailQuery.data;
   const versions = doc.versions ?? [];
-  const linked = formatDocumentLink(doc.linkedEntityType, doc.linkedEntityId);
 
   return (
     <div>
       <Breadcrumb
         items={[
           { label: 'Documents', href: '/documents' },
-          { label: doc.title },
+          { label: linkedLabel || doc.title },
         ]}
       />
       <PageHeader
         title={doc.title}
-        subtitle={`Uploaded by: ${doc.uploadedBy}`}
+        subtitle={`Uploaded by: ${doc.uploadedByName || doc.uploadedBy}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <button
@@ -178,7 +243,12 @@ export default function DocumentDetailPage() {
       <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge status={doc.category} />
         <span className="rounded-full border border-opsflow-border bg-opsflow-surface px-2.5 py-0.5 text-xs text-opsflow-text-secondary">
-          Linked: {linked}
+          Linked:{' '}
+          <DocumentLinkCell
+            type={doc.linkedEntityType}
+            id={doc.linkedEntityId}
+            label={linkedLabel}
+          />
         </span>
         <span className="text-opsflow-text-muted">Version {doc.version}</span>
       </div>
@@ -229,28 +299,30 @@ export default function DocumentDetailPage() {
         </section>
       ) : null}
 
-      <section className="mb-8">
-        <h2 className="mb-3 text-base font-semibold">Version history</h2>
-        {versions.length === 0 ? (
-          <p className="text-opsflow-text-secondary">No versions yet.</p>
-        ) : (
-          <DocumentVersionsTable
-            rows={versions}
-            currentVersion={doc.version}
-          />
-        )}
-      </section>
+      <div className="mb-8 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section>
+          <h2 className="mb-3 text-base font-semibold">Version history</h2>
+          {versions.length === 0 ? (
+            <p className="text-opsflow-text-secondary">No versions yet.</p>
+          ) : (
+            <DocumentVersionsTable
+              rows={versions}
+              currentVersion={doc.version}
+            />
+          )}
+        </section>
 
-      <section className="opsflow-card">
-        <CommentThread
-          entityType="Document"
-          entityId={documentId}
-          canRead={canReadComments}
-          canWrite={canWriteComments}
-          enabled={!!doc}
-          currentUserId={meQuery.data?.id}
-        />
-      </section>
+        <section className="opsflow-card h-fit">
+          <CommentThread
+            entityType="Document"
+            entityId={documentId}
+            canRead={canReadComments}
+            canWrite={canWriteComments}
+            enabled={!!doc}
+            currentUserId={meQuery.data?.id}
+          />
+        </section>
+      </div>
     </div>
   );
 }
