@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { signOut as nextAuthSignOut } from 'next-auth/react';
 import type { ReactNode } from 'react';
 import { NotificationBell } from '@/components/notification-bell';
+import { AvatarInitials } from '@/components/ui/AvatarInitials';
 import { clearAccessToken } from '@/lib/auth-token';
 import {
   PRIMARY_NAV,
@@ -13,13 +14,6 @@ import {
   filterNavByPermissions,
   isNavActive,
 } from './navConfig';
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase();
-}
 
 type Props = {
   user: AuthUserDto;
@@ -68,10 +62,13 @@ export function AppShell({ user, children }: Props) {
                 href={item.href}
                 className={
                   active
-                    ? 'rounded-md border-l-[3px] border-opsflow-sidebar-accent bg-opsflow-sidebar-accent/20 px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-accent'
-                    : 'rounded-md border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-text hover:bg-white/5 hover:text-white'
+                    ? 'flex items-center gap-2.5 rounded-md border-l-[3px] border-opsflow-sidebar-accent bg-opsflow-sidebar-accent/20 px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-accent'
+                    : 'flex items-center gap-2.5 rounded-md border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-text hover:bg-white/5 hover:text-white'
                 }
               >
+                <span className="w-4 shrink-0 text-center text-xs opacity-80" aria-hidden>
+                  {item.icon}
+                </span>
                 {item.label}
               </Link>
             );
@@ -87,10 +84,13 @@ export function AppShell({ user, children }: Props) {
                 href={item.href}
                 className={
                   active
-                    ? 'mb-1 block rounded-md border-l-[3px] border-opsflow-sidebar-accent bg-opsflow-sidebar-accent/20 px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-accent'
-                    : 'mb-1 block rounded-md border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-text hover:bg-white/5 hover:text-white'
+                    ? 'mb-1 flex items-center gap-2.5 rounded-md border-l-[3px] border-opsflow-sidebar-accent bg-opsflow-sidebar-accent/20 px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-accent'
+                    : 'mb-1 flex items-center gap-2.5 rounded-md border-l-[3px] border-transparent px-3 py-2.5 text-sm font-medium text-opsflow-sidebar-text hover:bg-white/5 hover:text-white'
                 }
               >
+                <span className="w-4 shrink-0 text-center text-xs opacity-80" aria-hidden>
+                  {item.icon}
+                </span>
                 {item.label}
               </Link>
             );
@@ -120,9 +120,10 @@ export function AppShell({ user, children }: Props) {
             href="/profile"
             className="flex items-center gap-2 text-sm text-opsflow-text-primary hover:opacity-80"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-opsflow-page-bg text-xs font-semibold text-opsflow-text-secondary">
-              {initials(user.displayName || user.name || user.email)}
-            </span>
+            <AvatarInitials
+              name={user.displayName || user.name || user.email}
+              className="h-8 w-8 bg-opsflow-page-bg text-opsflow-text-secondary"
+            />
             <span>Profile</span>
           </Link>
         </header>

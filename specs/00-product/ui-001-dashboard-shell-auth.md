@@ -4,7 +4,7 @@
 |-------|-------|
 | Module | Cross-cutting (00-product) |
 | Owner | All module owners (shell); Module 8 (auth screens) |
-| Status | approved |
+| Status | implemented |
 | Spec ID | ui-001 |
 | Priority | Must |
 

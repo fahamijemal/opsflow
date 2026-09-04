@@ -18,6 +18,7 @@ import { CommentThread } from '@/components/comment-thread';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { TabGroup } from '@/components/ui/TabGroup';
 import { documentsUploadHref } from '@/app/(dashboard)/documents/document-link';
 
 export default function ClientDetailPage() {
@@ -245,30 +246,15 @@ export default function ClientDetailPage() {
             </section>
           ) : null}
 
-          <div className="mb-4 flex gap-4 border-b border-opsflow-border">
-            <button
-              type="button"
-              className={`border-b-2 px-1 pb-2 text-sm font-medium ${
-                tab === 'contact'
-                  ? 'border-opsflow-sidebar-accent text-opsflow-text-primary'
-                  : 'border-transparent text-opsflow-text-secondary'
-              }`}
-              onClick={() => setTab('contact')}
-            >
-              Contact Log
-            </button>
-            <button
-              type="button"
-              className={`border-b-2 px-1 pb-2 text-sm font-medium ${
-                tab === 'notes'
-                  ? 'border-opsflow-sidebar-accent text-opsflow-text-primary'
-                  : 'border-transparent text-opsflow-text-secondary'
-              }`}
-              onClick={() => setTab('notes')}
-            >
-              Notes
-            </button>
-          </div>
+          <TabGroup
+            className="mb-4"
+            tabs={[
+              { id: 'contact', label: 'Contact Log' },
+              { id: 'notes', label: 'Notes' },
+            ]}
+            activeId={tab}
+            onChange={(id) => setTab(id as 'contact' | 'notes')}
+          />
 
           {tab === 'contact' ? (
             <section className="opsflow-card">
