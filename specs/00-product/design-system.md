@@ -166,7 +166,7 @@ Each screen has an ID for cross-referencing in module specs.
 | Layout | Centered card (~400px) on `#FAF9F6` full viewport |
 | Brand | OpsFlow + Management Suite centered above card |
 | Fields | Email Address, Password (masked) |
-| Links | “Forgot password?” below password (v1: link to `/login/forgot` placeholder or disabled with tooltip “Contact admin”) |
+| Links | “Forgot password?” below password → `/login/forgot` ([access-011](../08-access/access-011-forgot-password.md)) |
 | Primary | Full-width dark button “Sign in” |
 | Footer | “Accounts are created by your administrator.” centered below card |
 | Errors | Inline under form; failed login does not clear email |

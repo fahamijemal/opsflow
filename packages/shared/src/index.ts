@@ -642,6 +642,8 @@ export type AuditAction =
   | 'user.invite_resent'
   | 'user.activated'
   | 'user.password_changed'
+  | 'user.password_reset_requested'
+  | 'user.password_reset'
   | 'file.uploaded'
   | 'file.deleted';
 
@@ -736,6 +738,27 @@ export type ActivateRequest = {
   password: string;
 };
 
+export type ForgotPasswordRequest = {
+  email: string;
+};
+
+export type ForgotPasswordResponse = {
+  ok: true;
+  emailSent: boolean;
+  /** Present only when a token was created and email was not sent (no-SMTP fallback). */
+  resetUrl?: string;
+};
+
+export type ResetPasswordPreviewDto = {
+  email: string;
+  expiresAt: string;
+};
+
+export type ResetPasswordRequest = {
+  token: string;
+  password: string;
+};
+
 export type UpdateMeRequest = {
   name?: string;
   displayName?: string;
@@ -768,6 +791,10 @@ export const API_PATHS = {
   authActivate: '/api/v1/auth/activate',
   authActivatePreview: (token: string) =>
     `/api/v1/auth/activate?token=${encodeURIComponent(token)}`,
+  authForgotPassword: '/api/v1/auth/forgot-password',
+  authResetPassword: '/api/v1/auth/reset-password',
+  authResetPasswordPreview: (token: string) =>
+    `/api/v1/auth/reset-password?token=${encodeURIComponent(token)}`,
   users: '/api/v1/users',
   usersInvite: '/api/v1/users/invite',
   usersMe: '/api/v1/users/me',

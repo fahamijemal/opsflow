@@ -75,6 +75,39 @@ export class AuthController {
     return { data };
   }
 
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(@Body() body: { email?: string }) {
+    const data = await this.authService.requestPasswordReset(body.email ?? '');
+    return { data };
+  }
+
+  @Public()
+  @Get('reset-password')
+  async previewResetPassword(@Query('token') token?: string) {
+    const data = await this.authService.previewPasswordReset(token ?? '');
+    return { data };
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(@Body() body: { token?: string; password?: string }) {
+    const token = body.token?.trim();
+    const password = body.password;
+    if (!token || !password) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'token and password are required',
+        },
+      });
+    }
+    const data = await this.authService.resetPassword(token, password);
+    return { data };
+  }
+
   @Get('me')
   async me(@CurrentUser() user: RequestUser) {
     const data = await this.authService.me(user.userId);

@@ -8,22 +8,33 @@ import { getPermissionsForRole } from '@opsflow/config';
 import type {
   ActivatePreviewDto,
   AuthUserDto,
+  ForgotPasswordResponse,
   LoginActivityDto,
   LoginResponseData,
   PermissionCode,
+  ResetPasswordPreviewDto,
   RoleCode,
   UserStatus,
 } from '@opsflow/shared';
 import { isRoleCode, isUserStatus } from '@opsflow/shared';
 import * as argon2 from 'argon2';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { MailService } from '../mail/mail.service';
 import type { JwtAccessPayload } from './jwt.config';
 import { expiresInToSeconds, resolveJwtExpiresIn } from './jwt.config';
 
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+
 function tokenLookupKey(rawToken: string): string {
   return createHash('sha256').update(rawToken).digest('hex');
+}
+
+function buildResetUrl(rawToken: string): string {
+  const path = `/login/reset?token=${encodeURIComponent(rawToken)}`;
+  const origin = process.env.WEB_ORIGIN?.trim().replace(/\/$/, '');
+  return origin ? `${origin}${path}` : path;
 }
 
 function isBlockedLoginStatus(status: string): boolean {
@@ -47,6 +58,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly auditService: AuditService,
+    private readonly mailService: MailService,
   ) {}
 
   async login(
@@ -165,6 +177,117 @@ export class AuthService {
     return this.issueSession(user);
   }
 
+  async requestPasswordReset(email: string): Promise<ForgotPasswordResponse> {
+    const normalized = email?.trim().toLowerCase();
+    if (!normalized) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'email is required',
+        },
+      });
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalized },
+    });
+
+    if (!user || user.status !== 'active') {
+      return { ok: true, emailSent: false };
+    }
+
+    await this.prisma.passwordReset.deleteMany({
+      where: { userId: user.id, usedAt: null },
+    });
+
+    const rawToken = randomBytes(32).toString('base64url');
+    const tokenHash = await argon2.hash(rawToken, { type: argon2.argon2id });
+    const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+
+    await this.prisma.passwordReset.create({
+      data: {
+        userId: user.id,
+        tokenLookup: tokenLookupKey(rawToken),
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    const resetUrl = buildResetUrl(rawToken);
+    const emailSent = await this.mailService.sendPasswordResetEmail({
+      to: user.email,
+      displayName: user.displayName,
+      resetUrl,
+      expiresAt,
+    });
+
+    await this.auditService.record({
+      actorUserId: user.id,
+      action: 'user.password_reset_requested',
+      resourceType: 'user',
+      resourceId: user.id,
+      metadata: { email: user.email, emailSent },
+    });
+
+    if (emailSent) {
+      return { ok: true, emailSent: true };
+    }
+    return { ok: true, emailSent: false, resetUrl };
+  }
+
+  async previewPasswordReset(token: string): Promise<ResetPasswordPreviewDto> {
+    const reset = await this.findOpenPasswordReset(token);
+    return {
+      email: reset.user.email,
+      expiresAt: reset.expiresAt.toISOString(),
+    };
+  }
+
+  async resetPassword(
+    token: string,
+    password: string,
+  ): Promise<LoginResponseData> {
+    if (!password || password.length < 8) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'password must be at least 8 characters',
+        },
+      });
+    }
+
+    const reset = await this.findOpenPasswordReset(token);
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      await tx.passwordReset.update({
+        where: { id: reset.id },
+        data: { usedAt: new Date() },
+      });
+      await tx.passwordReset.deleteMany({
+        where: {
+          userId: reset.userId,
+          usedAt: null,
+          id: { not: reset.id },
+        },
+      });
+      return tx.user.update({
+        where: { id: reset.userId },
+        data: { passwordHash },
+      });
+    });
+
+    await this.auditService.record({
+      actorUserId: user.id,
+      action: 'user.password_reset',
+      resourceType: 'user',
+      resourceId: user.id,
+      metadata: { email: user.email },
+    });
+
+    return this.issueSession(user);
+  }
+
   toLoginActivityDto(row: {
     id: string;
     userId: string;
@@ -251,6 +374,48 @@ export class AuthService {
     }
 
     return invite;
+  }
+
+  private async findOpenPasswordReset(rawToken: string) {
+    const trimmed = rawToken?.trim();
+    if (!trimmed) {
+      throw new BadRequestException({
+        error: {
+          code: 'RESET_INVALID',
+          message: 'Reset token is invalid or expired',
+        },
+      });
+    }
+
+    const reset = await this.prisma.passwordReset.findUnique({
+      where: { tokenLookup: tokenLookupKey(trimmed) },
+      include: { user: true },
+    });
+
+    if (
+      !reset ||
+      reset.usedAt ||
+      reset.expiresAt.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException({
+        error: {
+          code: 'RESET_INVALID',
+          message: 'Reset token is invalid or expired',
+        },
+      });
+    }
+
+    const matches = await argon2.verify(reset.tokenHash, trimmed);
+    if (!matches || reset.user.status !== 'active') {
+      throw new BadRequestException({
+        error: {
+          code: 'RESET_INVALID',
+          message: 'Reset token is invalid or expired',
+        },
+      });
+    }
+
+    return reset;
   }
 
   private async recordLoginActivity(

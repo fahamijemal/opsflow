@@ -16,7 +16,7 @@ Deliver the shared OpsFlow **Management Suite** chrome and unauthenticated auth 
 
 - Module-specific list/detail content (owned by module specs; layout IDs in [design-system.md](./design-system.md))
 - Executive Enterprise dashboard (`DS-EXEC-ENTERPRISE`)
-- Forgot-password email flow (link may be placeholder until access-007)
+- Forgot-password email flow — implemented in [access-011](../08-access/access-011-forgot-password.md)
 - `packages/ui` package split (may live under `apps/web/src/components/` initially)
 
 ## Actors & permissions

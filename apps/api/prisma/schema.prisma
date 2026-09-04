@@ -36,6 +36,7 @@ model User {
   loginActivities     LoginActivity[]
   invites             UserInvite[]       @relation("Invitee")
   invitesCreated      UserInvite[]       @relation("InviteCreator")
+  passwordResets      PasswordReset[]
 
   @@index([role])
   @@index([status])
@@ -58,6 +59,22 @@ model UserInvite {
   @@index([userId])
   @@index([expiresAt])
   @@map("user_invites")
+}
+
+model PasswordReset {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  tokenLookup String    @unique @map("token_lookup")
+  tokenHash   String    @map("token_hash")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_resets")
 }
 
 model LoginActivity {

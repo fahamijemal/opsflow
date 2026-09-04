@@ -73,12 +73,16 @@ async function createService(opts?: {
   };
 
   const auditService = { record: async () => undefined };
+  const mailService = {
+    sendPasswordResetEmail: async () => false,
+  };
 
   return {
     service: new AuthService(
       prisma as never,
       jwtService as unknown as JwtService,
       auditService as never,
+      mailService as never,
     ),
     activities,
   };
@@ -216,10 +220,12 @@ describe('AuthService activate', () => {
 
     const jwtService = { signAsync: async () => 'activated-token' };
     const auditService = { record: async () => undefined };
+    const mailService = { sendPasswordResetEmail: async () => false };
     const service = new AuthService(
       prisma as never,
       jwtService as unknown as JwtService,
       auditService as never,
+      mailService as never,
     );
 
     const preview = await service.previewActivate(rawToken);
@@ -237,6 +243,182 @@ describe('AuthService activate', () => {
         assert.ok(err instanceof BadRequestException);
         const body = err.getResponse() as { error?: { code?: string } };
         assert.equal(body.error?.code, 'INVITE_INVALID');
+        return true;
+      },
+    );
+  });
+});
+
+describe('AuthService password reset', () => {
+  it('returns generic success for unknown email', async () => {
+    const { service } = await createService({ skipUser: true });
+    const result = await service.requestPasswordReset('nobody@dev.local');
+    assert.deepEqual(result, { ok: true, emailSent: false });
+  });
+
+  it('skips token for inactive users', async () => {
+    const { service } = await createService({ status: 'inactive' });
+    const result = await service.requestPasswordReset('admin@dev.local');
+    assert.deepEqual(result, { ok: true, emailSent: false });
+  });
+
+  it('creates reset URL when SMTP is off and completes reset once', async () => {
+    const { createHash } = await import('node:crypto');
+    const passwordHash = await argon2.hash(PASSWORD);
+    const user = {
+      id: USER_ID,
+      email: 'admin@dev.local',
+      passwordHash,
+      displayName: 'Admin',
+      phone: null,
+      department: null,
+      isPlatformAdmin: true,
+      role: 'admin',
+      status: 'active',
+    };
+
+    const resets: Array<{
+      id: string;
+      userId: string;
+      tokenLookup: string;
+      tokenHash: string;
+      expiresAt: Date;
+      usedAt: Date | null;
+    }> = [];
+
+    let mailed = false;
+    const prisma = {
+      user: {
+        findUnique: async ({
+          where,
+        }: {
+          where: { email?: string; id?: string };
+        }) => {
+          if (where.email) {
+            return where.email === user.email ? user : null;
+          }
+          return where.id === user.id ? user : null;
+        },
+        update: async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: { passwordHash: string };
+        }) => {
+          if (where.id === user.id) Object.assign(user, data);
+          return user;
+        },
+      },
+      passwordReset: {
+        deleteMany: async ({
+          where,
+        }: {
+          where?: {
+            userId?: string;
+            usedAt?: null;
+            id?: { not: string };
+          };
+        } = {}) => {
+          const before = resets.length;
+          for (let i = resets.length - 1; i >= 0; i--) {
+            const row = resets[i]!;
+            if (where.userId && row.userId !== where.userId) continue;
+            if (where.usedAt === null && row.usedAt !== null) continue;
+            if (where.id?.not && row.id === where.id.not) continue;
+            resets.splice(i, 1);
+          }
+          return { count: before - resets.length };
+        },
+        create: async ({
+          data,
+        }: {
+          data: {
+            userId: string;
+            tokenLookup: string;
+            tokenHash: string;
+            expiresAt: Date;
+          };
+        }) => {
+          const row = {
+            id: 'reset-1',
+            ...data,
+            usedAt: null as Date | null,
+          };
+          resets.push(row);
+          return row;
+        },
+        findUnique: async ({
+          where,
+        }: {
+          where: { tokenLookup: string };
+        }) => {
+          const row = resets.find((r) => r.tokenLookup === where.tokenLookup);
+          return row ? { ...row, user } : null;
+        },
+        update: async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: { usedAt: Date };
+        }) => {
+          const row = resets.find((r) => r.id === where.id);
+          if (row) row.usedAt = data.usedAt;
+          return row;
+        },
+      },
+      $transaction: async (fn: (tx: typeof prisma) => Promise<unknown>) =>
+        fn(prisma),
+      loginActivity: { create: async () => undefined },
+    };
+
+    const jwtService = { signAsync: async () => 'reset-token' };
+    const auditService = { record: async () => undefined };
+    const mailService = {
+      sendPasswordResetEmail: async () => {
+        mailed = true;
+        return false;
+      },
+    };
+    const service = new AuthService(
+      prisma as never,
+      jwtService as unknown as JwtService,
+      auditService as never,
+      mailService as never,
+    );
+
+    const requested = await service.requestPasswordReset('admin@dev.local');
+    assert.equal(requested.ok, true);
+    assert.equal(requested.emailSent, false);
+    assert.ok(requested.resetUrl);
+    assert.equal(mailed, true);
+    assert.equal(resets.length, 1);
+
+    const rawToken = new URL(
+      requested.resetUrl!.startsWith('http')
+        ? requested.resetUrl!
+        : `http://localhost${requested.resetUrl}`,
+    ).searchParams.get('token');
+    assert.ok(rawToken);
+
+    const lookup = createHash('sha256').update(rawToken).digest('hex');
+    assert.equal(resets[0]!.tokenLookup, lookup);
+
+    const preview = await service.previewPasswordReset(rawToken);
+    assert.equal(preview.email, 'admin@dev.local');
+
+    const session = await service.resetPassword(rawToken, 'password2');
+    assert.equal(session.accessToken, 'reset-token');
+    assert.ok(resets[0]!.usedAt);
+    assert.ok(await argon2.verify(user.passwordHash, 'password2'));
+
+    await assert.rejects(
+      () => service.resetPassword(rawToken, 'password3'),
+      (err: unknown) => {
+        assert.ok(err instanceof BadRequestException);
+        const body = err.getResponse() as { error?: { code?: string } };
+        assert.equal(body.error?.code, 'RESET_INVALID');
         return true;
       },
     );

@@ -5,6 +5,7 @@ import type { AuthUserDto } from '@opsflow/shared';
 import { API_PATHS } from '@opsflow/shared';
 import { signIn } from 'next-auth/react';
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError, apiFetch } from '@/lib/api';
 import {
@@ -118,12 +119,12 @@ export default function LoginPage() {
               >
                 Password
               </label>
-              <span
-                className="cursor-not-allowed text-opsflow-text-muted"
-                title="Contact admin"
+              <Link
+                href="/login/forgot"
+                className="text-opsflow-sidebar-accent hover:underline"
               >
                 Forgot password?
-              </span>
+              </Link>
             </div>
             <div className="relative">
               <input
