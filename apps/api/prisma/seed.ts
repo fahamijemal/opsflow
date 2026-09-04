@@ -510,7 +510,7 @@ async function main() {
   const docLease = await prisma.document.create({
     data: {
       title: 'Lease — Kazanchis Tower Suite 12',
-      category: 'contract',
+      category: 'Legal',
       fileObjectId: fileLeaseV2.id,
       version: 2,
       linkedEntityType: 'Property',
@@ -542,7 +542,7 @@ async function main() {
   const docInvoice = await prisma.document.create({
     data: {
       title: 'Invoice AUG-2026 — Golden Beans',
-      category: 'invoice',
+      category: 'Finance',
       fileObjectId: fileInvoice.id,
       version: 1,
       linkedEntityType: 'Client',
@@ -565,7 +565,7 @@ async function main() {
   const docPolicy = await prisma.document.create({
     data: {
       title: 'Maintenance Escalation Policy',
-      category: 'policy',
+      category: 'Compliance',
       fileObjectId: filePolicy.id,
       version: 1,
       linkedEntityType: null,
