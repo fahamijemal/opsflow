@@ -373,6 +373,56 @@ export function isAnalyticsExportReportType(
   return (ANALYTICS_EXPORT_REPORT_TYPES as readonly string[]).includes(value);
 }
 
+export const REPORT_SNAPSHOT_TYPES = [
+  'overview',
+  'workflow-completion',
+  'property-occupancy',
+  'property-occupancy-export',
+  'client-activity-export',
+] as const;
+
+export type ReportSnapshotType = (typeof REPORT_SNAPSHOT_TYPES)[number];
+
+export function isReportSnapshotType(
+  value: string,
+): value is ReportSnapshotType {
+  return (REPORT_SNAPSHOT_TYPES as readonly string[]).includes(value);
+}
+
+export type ReportSnapshotDateRange = {
+  from: string | null;
+  to: string | null;
+  days?: 30 | 90;
+};
+
+export type ReportSnapshotCsvPayload = {
+  format: 'csv';
+  filename: string;
+  csv: string;
+};
+
+export type ReportSnapshotListItemDto = {
+  id: string;
+  reportType: ReportSnapshotType;
+  generatedByUserId: string;
+  generatedByName: string;
+  dateRange: ReportSnapshotDateRange;
+  createdAt: string;
+};
+
+export type ReportSnapshotDto = ReportSnapshotListItemDto & {
+  dataJson: unknown;
+};
+
+export type CreateReportSnapshotRequest = {
+  reportType: ReportSnapshotType;
+  from?: string;
+  to?: string;
+  days?: 30 | 90;
+  propertyStatus?: string;
+  logType?: string;
+};
+
 export const SOCKET_NAMESPACE = '/realtime';
 
 export const SOCKET_EVENTS = {
@@ -409,6 +459,9 @@ export type DocumentDto = {
   fileUrl: string;
   fileObjectId: string;
   version: number;
+  tags?: string[];
+  expiresAt?: string | null;
+  alertDaysBefore?: number | null;
   linkedEntityType: DocumentLinkEntityType | null;
   linkedEntityId: string | null;
   uploadedBy: string;
@@ -866,6 +919,15 @@ export const API_PATHS = {
         'propertyStatus' in opts ? opts.propertyStatus : undefined,
       logType: 'logType' in opts ? opts.logType : undefined,
     }),
+  analyticsSnapshots: (opts: { page?: number; pageSize?: number; reportType?: string } = {}) =>
+    appendQuery('/api/v1/analytics/snapshots', {
+      page: opts.page !== undefined ? String(opts.page) : undefined,
+      pageSize: opts.pageSize !== undefined ? String(opts.pageSize) : undefined,
+      reportType: opts.reportType,
+    }),
+  analyticsSnapshot: (id: string) => `/api/v1/analytics/snapshots/${id}`,
+  analyticsSnapshotDownload: (id: string) =>
+    `/api/v1/analytics/snapshots/${id}/download`,
   executiveSummary: '/api/v1/executive/summary',
   executiveFlags: '/api/v1/executive/flags',
   executiveNotes: '/api/v1/executive/notes',

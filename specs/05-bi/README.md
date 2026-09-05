@@ -62,6 +62,7 @@ Primarily read-only aggregation. Optional:
 | bi-002 | Workflow completion-rate chart | implemented — [spec](./bi-002-workflow-completion-chart.md) · [plan](./bi-002-workflow-completion-chart-plan.md) · [tasks](./bi-002-workflow-completion-chart-tasks.md) |
 | bi-003 | CSV export | implemented — [spec](./bi-003-csv-export.md) · [plan](./bi-003-csv-export-plan.md) · [tasks](./bi-003-csv-export-tasks.md) |
 | bi-004 | Date range filters | implemented — [spec](./bi-004-date-range-filters.md) · [plan](./bi-004-date-range-filters-plan.md) · [tasks](./bi-004-date-range-filters-tasks.md) |
+| bi-005 | ReportSnapshot persistence | implemented — [spec](./bi-005-report-snapshot.md) · [plan](./bi-005-report-snapshot-plan.md) · [tasks](./bi-005-report-snapshot-tasks.md) |
 
 ## How to add a feature
 

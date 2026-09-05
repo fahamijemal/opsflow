@@ -40,6 +40,11 @@ function DocumentsPageInner() {
   const [uploadCategory, setUploadCategory] = useState('');
   const [uploadLinkType, setUploadLinkType] = useState('');
   const [uploadLinkId, setUploadLinkId] = useState('');
+  const [uploadTags, setUploadTags] = useState('');
+  const [uploadExpiresAt, setUploadExpiresAt] = useState('');
+  const [uploadAlertDays, setUploadAlertDays] = useState('30');
+  const [tagFilter, setTagFilter] = useState('');
+  const [appliedTagFilter, setAppliedTagFilter] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
@@ -181,6 +186,13 @@ function DocumentsPageInner() {
       body.append('file', file);
       body.append('title', title);
       body.append('category', uploadCategory);
+      if (uploadTags.trim()) {
+        body.append('tags', uploadTags.trim());
+      }
+      if (uploadExpiresAt) {
+        body.append('expiresAt', uploadExpiresAt);
+        body.append('alertDaysBefore', uploadAlertDays);
+      }
       if (type && id) {
         body.append('linkedEntityType', type);
         body.append('linkedEntityId', id);
@@ -192,6 +204,9 @@ function DocumentsPageInner() {
       setUploadCategory('');
       setUploadLinkType('');
       setUploadLinkId('');
+      setUploadTags('');
+      setUploadExpiresAt('');
+      setUploadAlertDays('30');
       setFile(null);
       setFormError(null);
       setShowUpload(false);
@@ -348,6 +363,37 @@ function DocumentsPageInner() {
                 ))}
               </select>
             </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Tags (comma separated)
+              <input
+                className="opsflow-input"
+                value={uploadTags}
+                onChange={(e) => setUploadTags(e.target.value)}
+                placeholder="e.g. contract, vendor, Q3"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="grid gap-1 text-sm font-medium">
+                Expiration Date (optional)
+                <input
+                  type="date"
+                  className="opsflow-input"
+                  value={uploadExpiresAt}
+                  onChange={(e) => setUploadExpiresAt(e.target.value)}
+                />
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Alert Threshold (days before)
+                <input
+                  type="number"
+                  className="opsflow-input"
+                  value={uploadAlertDays}
+                  onChange={(e) => setUploadAlertDays(e.target.value)}
+                  min="1"
+                  max="365"
+                />
+              </label>
+            </div>
             <label className="grid gap-1 text-sm font-medium">
               File
               <input

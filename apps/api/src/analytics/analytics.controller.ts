@@ -1,6 +1,22 @@
-import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import type { CreateReportSnapshotRequest } from '@opsflow/shared';
 import type { Response } from 'express';
 import { Readable } from 'node:stream';
+import {
+  CurrentUser,
+  type RequestUser,
+} from '../foundation/auth/current-user.decorator';
 import { RequirePermissions } from '../foundation/auth/require-permissions.decorator';
 import { AnalyticsService } from './analytics.service';
 
@@ -40,6 +56,52 @@ export class AnalyticsController {
       from,
       to,
     );
+    return { data };
+  }
+
+  @Post('snapshots')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermissions('analytics:reports')
+  async createSnapshot(
+    @CurrentUser() user: RequestUser,
+    @Body() body: CreateReportSnapshotRequest,
+  ) {
+    const data = await this.analyticsService.createSnapshot(user.userId, body);
+    return { data };
+  }
+
+  @Get('snapshots')
+  @RequirePermissions('analytics:reports')
+  async listSnapshots(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('reportType') reportType?: string,
+  ) {
+    return this.analyticsService.listSnapshots(page, pageSize, reportType);
+  }
+
+  @Get('snapshots/:id/download')
+  @RequirePermissions('analytics:reports')
+  async downloadSnapshot(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const { body, filename } =
+      await this.analyticsService.downloadSnapshotCsv(id);
+    const safeName = filename.replace(/"/g, '');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${safeName}"`,
+    );
+    res.setHeader('Content-Length', String(Buffer.byteLength(body, 'utf8')));
+    Readable.from([body]).pipe(res);
+  }
+
+  @Get('snapshots/:id')
+  @RequirePermissions('analytics:reports')
+  async getSnapshot(@Param('id', ParseUUIDPipe) id: string) {
+    const data = await this.analyticsService.getSnapshot(id);
     return { data };
   }
 

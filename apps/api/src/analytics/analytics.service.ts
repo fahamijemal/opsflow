@@ -1,10 +1,17 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   AnalyticsExportReportType,
   AnalyticsOverviewDto,
   ContactLogType,
+  CreateReportSnapshotRequest,
+  PaginatedMeta,
   PropertyOccupancyAnalyticsDto,
   PropertyStatus,
+  ReportSnapshotCsvPayload,
+  ReportSnapshotDateRange,
+  ReportSnapshotDto,
+  ReportSnapshotListItemDto,
+  ReportSnapshotType,
   WorkflowCompletionRateDto,
 } from '@opsflow/shared';
 import {
@@ -12,8 +19,11 @@ import {
   isAnalyticsExportReportType,
   isContactLogType,
   isPropertyStatus,
+  isReportSnapshotType,
   PROPERTY_STATUSES,
+  REPORT_SNAPSHOT_TYPES,
 } from '@opsflow/shared';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 function validationError(message: string): never {
@@ -519,6 +529,223 @@ export class AnalyticsService {
     return {
       body: toCsv(headers, data),
       filename: 'client-activity.csv',
+    };
+  }
+
+  async createSnapshot(
+    generatedByUserId: string,
+    body: CreateReportSnapshotRequest,
+  ): Promise<ReportSnapshotDto> {
+    const reportType = body.reportType?.trim();
+    if (!reportType || !isReportSnapshotType(reportType)) {
+      validationError(
+        `reportType must be one of: ${REPORT_SNAPSHOT_TYPES.join(', ')}`,
+      );
+    }
+
+    const { dateRange, dataJson } = await this.buildSnapshotPayload(
+      reportType,
+      body,
+    );
+
+    const row = await this.prisma.reportSnapshot.create({
+      data: {
+        reportType,
+        generatedByUserId,
+        dateRange: dateRange as Prisma.InputJsonValue,
+        dataJson: dataJson as Prisma.InputJsonValue,
+      },
+      include: {
+        generatedBy: { select: { displayName: true } },
+      },
+    });
+
+    return this.toSnapshotDto(row);
+  }
+
+  async listSnapshots(
+    pageRaw?: string,
+    pageSizeRaw?: string,
+    reportTypeRaw?: string,
+  ): Promise<{ data: ReportSnapshotListItemDto[]; meta: PaginatedMeta }> {
+    const page = Math.max(1, Number(pageRaw ?? 1) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(pageSizeRaw ?? 20) || 20));
+    const reportType = reportTypeRaw?.trim();
+    if (reportType && !isReportSnapshotType(reportType)) {
+      validationError(
+        `reportType must be one of: ${REPORT_SNAPSHOT_TYPES.join(', ')}`,
+      );
+    }
+
+    const where = reportType ? { reportType } : {};
+    const [total, rows] = await Promise.all([
+      this.prisma.reportSnapshot.count({ where }),
+      this.prisma.reportSnapshot.findMany({
+        where,
+        include: { generatedBy: { select: { displayName: true } } },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+
+    return {
+      data: rows.map((row) => this.toSnapshotListItem(row)),
+      meta: {
+        page,
+        pageSize,
+        total,
+      },
+    };
+  }
+
+  async getSnapshot(id: string): Promise<ReportSnapshotDto> {
+    const row = await this.prisma.reportSnapshot.findUnique({
+      where: { id },
+      include: { generatedBy: { select: { displayName: true } } },
+    });
+    if (!row) {
+      throw new NotFoundException({
+        error: {
+          code: 'SNAPSHOT_NOT_FOUND',
+          message: 'Report snapshot not found',
+        },
+      });
+    }
+    return this.toSnapshotDto(row);
+  }
+
+  async downloadSnapshotCsv(
+    id: string,
+  ): Promise<{ body: string; filename: string }> {
+    const snapshot = await this.getSnapshot(id);
+    if (
+      snapshot.reportType !== 'property-occupancy-export' &&
+      snapshot.reportType !== 'client-activity-export'
+    ) {
+      validationError('Only CSV export snapshots can be downloaded');
+    }
+    const payload = snapshot.dataJson as ReportSnapshotCsvPayload;
+    if (
+      !payload ||
+      payload.format !== 'csv' ||
+      typeof payload.csv !== 'string' ||
+      typeof payload.filename !== 'string'
+    ) {
+      validationError('Snapshot CSV payload is invalid');
+    }
+    return { body: payload.csv, filename: payload.filename };
+  }
+
+  private async buildSnapshotPayload(
+    reportType: ReportSnapshotType,
+    body: CreateReportSnapshotRequest,
+  ): Promise<{ dateRange: ReportSnapshotDateRange; dataJson: unknown }> {
+    if (reportType === 'overview') {
+      const data = await this.getOverview();
+      return {
+        dateRange: { from: null, to: null },
+        dataJson: data,
+      };
+    }
+
+    if (reportType === 'workflow-completion') {
+      const data = await this.getWorkflowCompletionRate(
+        body.days !== undefined ? String(body.days) : undefined,
+        body.from,
+        body.to,
+      );
+      return {
+        dateRange: {
+          from: data.from,
+          to: data.to,
+          ...(data.days !== undefined ? { days: data.days } : {}),
+        },
+        dataJson: data,
+      };
+    }
+
+    if (reportType === 'property-occupancy') {
+      const data = await this.getPropertyOccupancyAnalytics(body.from, body.to);
+      return {
+        dateRange: { from: data.from, to: data.to },
+        dataJson: data,
+      };
+    }
+
+    if (reportType === 'property-occupancy-export') {
+      const exported = await this.exportReport(
+        'property-occupancy',
+        body.from,
+        body.to,
+        body.propertyStatus,
+        undefined,
+      );
+      const range = parseOptionalDateRange(body.from, body.to);
+      return {
+        dateRange: {
+          from: range?.from ?? null,
+          to: range?.to ?? null,
+        },
+        dataJson: {
+          format: 'csv',
+          filename: exported.filename,
+          csv: exported.body,
+        } satisfies ReportSnapshotCsvPayload,
+      };
+    }
+
+    const exported = await this.exportReport(
+      'client-activity',
+      body.from,
+      body.to,
+      undefined,
+      body.logType,
+    );
+    const range = parseOptionalDateRange(body.from, body.to);
+    return {
+      dateRange: {
+        from: range?.from ?? null,
+        to: range?.to ?? null,
+      },
+      dataJson: {
+        format: 'csv',
+        filename: exported.filename,
+        csv: exported.body,
+      } satisfies ReportSnapshotCsvPayload,
+    };
+  }
+
+  private toSnapshotListItem(row: {
+    id: string;
+    reportType: string;
+    generatedByUserId: string;
+    dateRange: Prisma.JsonValue;
+    createdAt: Date;
+    generatedBy: { displayName: string };
+  }): ReportSnapshotListItemDto {
+    return {
+      id: row.id,
+      reportType: row.reportType as ReportSnapshotType,
+      generatedByUserId: row.generatedByUserId,
+      generatedByName: row.generatedBy.displayName,
+      dateRange: row.dateRange as ReportSnapshotDateRange,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  private toSnapshotDto(row: {
+    id: string;
+    reportType: string;
+    generatedByUserId: string;
+    dateRange: Prisma.JsonValue;
+    dataJson: Prisma.JsonValue;
+    createdAt: Date;
+    generatedBy: { displayName: string };
+  }): ReportSnapshotDto {
+    return {
+      ...this.toSnapshotListItem(row),
+      dataJson: row.dataJson,
     };
   }
 }

@@ -37,6 +37,7 @@ model User {
   invites             UserInvite[]       @relation("Invitee")
   invitesCreated      UserInvite[]       @relation("InviteCreator")
   passwordResets      PasswordReset[]
+  reportSnapshots     ReportSnapshot[] @relation("ReportSnapshotGenerator")
 
   @@index([role])
   @@index([status])
@@ -369,4 +370,22 @@ model ExecutiveNote {
 
   @@index([linkedEntityType, linkedEntityId, createdAt(sort: Desc)])
   @@map("executive_notes")
+}
+
+// --- Module 5 — Business Intelligence ---
+
+model ReportSnapshot {
+  id                 String   @id @default(uuid()) @db.Uuid
+  reportType         String   @map("report_type")
+  generatedByUserId  String   @map("generated_by_user_id") @db.Uuid
+  dateRange          Json     @map("date_range")
+  dataJson           Json     @map("data_json")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  generatedBy User @relation("ReportSnapshotGenerator", fields: [generatedByUserId], references: [id])
+
+  @@index([reportType])
+  @@index([generatedByUserId])
+  @@index([createdAt(sort: Desc)])
+  @@map("report_snapshots")
 }

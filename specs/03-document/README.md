@@ -67,6 +67,8 @@
 | document-004 | Secure download | implemented — [spec](./document-004-secure-download.md) · [plan](./document-004-secure-download-plan.md) · [tasks](./document-004-secure-download-tasks.md) |
 | document-005 | Title/metadata search | implemented — [spec](./document-005-title-metadata-search.md) · [plan](./document-005-title-metadata-search-plan.md) · [tasks](./document-005-title-metadata-search-tasks.md) |
 | document-006 | PDF/image preview | implemented — [spec](./document-006-preview.md) · [plan](./document-006-preview-plan.md) · [tasks](./document-006-preview-tasks.md) |
+| document-007 | Document Tagging & Categorization | approved — [spec](./document-007-tagging-categorization.md) |
+| document-008 | Document Expiration & Renewal Alerts | approved — [spec](./document-008-expiration-renewal-alerts.md) |
 
 ## How to add a feature
 
