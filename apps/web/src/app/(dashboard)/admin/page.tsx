@@ -19,6 +19,7 @@ const ROLE_LABELS: Record<RoleCode, string> = {
   admin: 'Admin',
   manager: 'Manager',
   staff: 'Staff',
+  client: 'Client',
 };
 
 export default function PermissionMatrixPage() {

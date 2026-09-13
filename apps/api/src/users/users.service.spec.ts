@@ -22,6 +22,7 @@ function createService() {
     role: string | null;
     status: string;
     isPlatformAdmin: boolean;
+    clientId: string | null;
     passwordHash: string;
     createdAt: Date;
     updatedAt: Date;
@@ -146,6 +147,7 @@ function createService() {
       phone: user.phone,
       department: user.department,
       roleCode: user.role,
+      clientId: (user as { clientId?: string | null }).clientId ?? null,
       status: user.status,
       permissions: [],
       isPlatformAdmin: user.isPlatformAdmin,

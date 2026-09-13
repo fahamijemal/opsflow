@@ -34,6 +34,7 @@ async function createService(opts?: {
           isPlatformAdmin: true,
           role: 'admin',
           status: opts?.status ?? 'active',
+          clientId: null,
         },
       ];
 
@@ -171,6 +172,7 @@ describe('AuthService activate', () => {
       department: null,
       isPlatformAdmin: false,
       role: 'staff',
+      clientId: null,
       status: 'invited',
     };
     const invite = {
@@ -274,6 +276,7 @@ describe('AuthService password reset', () => {
       department: null,
       isPlatformAdmin: true,
       role: 'admin',
+      clientId: null,
       status: 'active',
     };
 

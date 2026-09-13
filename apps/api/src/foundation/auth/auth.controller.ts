@@ -51,6 +51,31 @@ export class AuthController {
   }
 
   @Public()
+  @Post('client/register')
+  @HttpCode(HttpStatus.CREATED)
+  async registerClient(
+    @Body()
+    body: {
+      email?: string;
+      password?: string;
+      displayName?: string;
+      phone?: string | null;
+      companyName?: string | null;
+      type?: 'individual' | 'organization';
+    },
+  ) {
+    const data = await this.authService.registerClient({
+      email: body.email ?? '',
+      password: body.password ?? '',
+      displayName: body.displayName ?? '',
+      phone: body.phone,
+      companyName: body.companyName,
+      type: body.type,
+    });
+    return { data };
+  }
+
+  @Public()
   @Get('activate')
   async previewActivate(@Query('token') token?: string) {
     const data = await this.authService.previewActivate(token ?? '');
@@ -62,16 +87,15 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async activate(@Body() body: { token?: string; password?: string }) {
     const token = body.token?.trim();
-    const password = body.password;
-    if (!token || !password) {
+    if (!token) {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_ERROR',
-          message: 'token and password are required',
+          message: 'token is required',
         },
       });
     }
-    const data = await this.authService.activate(token, password);
+    const data = await this.authService.activate(token, body.password);
     return { data };
   }
 

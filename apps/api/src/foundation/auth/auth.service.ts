@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -8,6 +9,8 @@ import { getPermissionsForRole } from '@opsflow/config';
 import type {
   ActivatePreviewDto,
   AuthUserDto,
+  ClientRegisterRequest,
+  ClientRegisterResponse,
   ForgotPasswordResponse,
   LoginActivityDto,
   LoginResponseData,
@@ -19,6 +22,7 @@ import type {
 import { isRoleCode, isUserStatus } from '@opsflow/shared';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { MailService } from '../mail/mail.service';
@@ -26,6 +30,7 @@ import type { JwtAccessPayload } from './jwt.config';
 import { expiresInToSeconds, resolveJwtExpiresIn } from './jwt.config';
 
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+const CLIENT_ACTIVATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function tokenLookupKey(rawToken: string): string {
   return createHash('sha256').update(rawToken).digest('hex');
@@ -33,6 +38,12 @@ function tokenLookupKey(rawToken: string): string {
 
 function buildResetUrl(rawToken: string): string {
   const path = `/login/reset?token=${encodeURIComponent(rawToken)}`;
+  const origin = process.env.WEB_ORIGIN?.trim().replace(/\/$/, '');
+  return origin ? `${origin}${path}` : path;
+}
+
+function buildActivationUrl(rawToken: string): string {
+  const path = `/activate?token=${encodeURIComponent(rawToken)}`;
   const origin = process.env.WEB_ORIGIN?.trim().replace(/\/$/, '');
   return origin ? `${origin}${path}` : path;
 }
@@ -49,6 +60,7 @@ export type AuthUserRow = {
   department: string | null;
   isPlatformAdmin: boolean;
   role: string | null;
+  clientId: string | null;
   status: string;
 };
 
@@ -142,8 +154,25 @@ export class AuthService {
     };
   }
 
-  async activate(token: string, password: string): Promise<LoginResponseData> {
-    if (!password || password.length < 8) {
+  async activate(
+    token: string,
+    password?: string,
+  ): Promise<LoginResponseData> {
+    const invite = await this.findOpenInvite(token);
+    const existing = invite.user;
+
+    let passwordHash = existing.passwordHash;
+    if (password !== undefined && password !== '') {
+      if (password.length < 8) {
+        throw new BadRequestException({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'password must be at least 8 characters',
+          },
+        });
+      }
+      passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    } else if (existing.role !== 'client') {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_ERROR',
@@ -152,18 +181,22 @@ export class AuthService {
       });
     }
 
-    const invite = await this.findOpenInvite(token);
-    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-
     const user = await this.prisma.$transaction(async (tx) => {
       await tx.userInvite.update({
         where: { id: invite.id },
         data: { usedAt: new Date() },
       });
-      return tx.user.update({
+      const updated = await tx.user.update({
         where: { id: invite.userId },
         data: { passwordHash, status: 'active' },
       });
+      if (updated.clientId) {
+        await tx.client.update({
+          where: { id: updated.clientId },
+          data: { status: 'Active' },
+        });
+      }
+      return updated;
     });
 
     await this.auditService.record({
@@ -175,6 +208,162 @@ export class AuthService {
     });
 
     return this.issueSession(user);
+  }
+
+  async registerClient(
+    body: ClientRegisterRequest,
+  ): Promise<ClientRegisterResponse> {
+    const email = body.email?.trim().toLowerCase();
+    const displayName = body.displayName?.trim();
+    const password = body.password;
+    const phone = body.phone?.trim() || null;
+    const companyName = body.companyName?.trim() || null;
+    const type =
+      body.type === 'organization' ? 'organization' : 'individual';
+
+    if (!email || !displayName || !password) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'email, password, and displayName are required',
+        },
+      });
+    }
+    if (password.length < 8) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'password must be at least 8 characters',
+        },
+      });
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+    if (existingUser) {
+      throw new ConflictException({
+        error: {
+          code: 'EMAIL_TAKEN',
+          message: 'A user with this email already exists',
+        },
+      });
+    }
+
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    const clientName =
+      type === 'organization'
+        ? companyName || displayName
+        : displayName;
+
+    try {
+      const { user, client, rawToken, expiresAt } =
+        await this.prisma.$transaction(async (tx) => {
+          let client = await tx.client.findUnique({ where: { email } });
+          if (client) {
+            const linked = await tx.user.findUnique({
+              where: { clientId: client.id },
+            });
+            if (linked) {
+              throw new ConflictException({
+                error: {
+                  code: 'EMAIL_TAKEN',
+                  message: 'A user with this email already exists',
+                },
+              });
+            }
+          } else {
+            client = await tx.client.create({
+              data: {
+                name: clientName,
+                type,
+                email,
+                phone,
+                status: 'Lead',
+                companyName,
+              },
+            });
+          }
+
+          const user = await tx.user.create({
+            data: {
+              email,
+              displayName,
+              passwordHash,
+              phone,
+              role: 'client',
+              clientId: client.id,
+              status: 'invited',
+              isPlatformAdmin: false,
+            },
+          });
+
+          const rawToken = randomBytes(32).toString('base64url');
+          const expiresAt = new Date(Date.now() + CLIENT_ACTIVATE_TTL_MS);
+          const tokenHash = await argon2.hash(rawToken, {
+            type: argon2.argon2id,
+          });
+          await tx.userInvite.create({
+            data: {
+              userId: user.id,
+              createdByUserId: user.id,
+              tokenLookup: tokenLookupKey(rawToken),
+              tokenHash,
+              expiresAt,
+            },
+          });
+
+          return { user, client, rawToken, expiresAt };
+        });
+
+      const activateUrl = buildActivationUrl(rawToken);
+      const emailSent = await this.mailService.sendInviteEmail({
+        to: user.email,
+        displayName: user.displayName,
+        activationUrl: activateUrl,
+        expiresAt,
+      });
+
+      await this.auditService.record({
+        actorUserId: user.id,
+        action: 'user.client_registered',
+        resourceType: 'user',
+        resourceId: user.id,
+        metadata: {
+          email: user.email,
+          clientId: client.id,
+          emailSent,
+        },
+      });
+
+      const response: ClientRegisterResponse = {
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        clientId: client.id,
+        emailSent,
+      };
+      if (!emailSent) {
+        response.activateUrl = activateUrl;
+      }
+      return response;
+    } catch (err) {
+      if (err instanceof ConflictException) {
+        throw err;
+      }
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new ConflictException({
+          error: {
+            code: 'EMAIL_TAKEN',
+            message: 'A user with this email already exists',
+          },
+        });
+      }
+      throw err;
+    }
   }
 
   async requestPasswordReset(email: string): Promise<ForgotPasswordResponse> {
@@ -312,6 +501,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       roleCode: authUser.roleCode ?? '',
+      clientId: authUser.clientId,
       isPlatformAdmin: authUser.isPlatformAdmin,
     };
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -453,6 +643,7 @@ export class AuthService {
       phone: user.phone,
       department: user.department,
       roleCode,
+      clientId: user.clientId ?? null,
       status,
       permissions: getPermissionsForRole(roleCode) as PermissionCode[],
       isPlatformAdmin: user.isPlatformAdmin,

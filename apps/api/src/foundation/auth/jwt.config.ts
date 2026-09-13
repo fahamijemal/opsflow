@@ -2,6 +2,7 @@ export type JwtAccessPayload = {
   sub: string;
   email: string;
   roleCode: string;
+  clientId: string | null;
   isPlatformAdmin: boolean;
 };
 

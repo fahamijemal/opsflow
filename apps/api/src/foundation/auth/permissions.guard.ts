@@ -8,6 +8,7 @@ import { Reflector } from '@nestjs/core';
 import type { PermissionCode } from '@opsflow/shared';
 import type { RequestUser } from './current-user.decorator';
 import {
+  REQUIRE_ANY_PERMISSIONS_KEY,
   REQUIRE_PERMISSIONS_KEY,
   REQUIRE_PLATFORM_ADMIN_KEY,
 } from './require-permissions.decorator';
@@ -28,8 +29,15 @@ export class PermissionsGuard implements CanActivate {
     const requiredPermissions = this.reflector.getAllAndOverride<
       PermissionCode[] | undefined
     >(REQUIRE_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
+    const requiredAnyPermissions = this.reflector.getAllAndOverride<
+      PermissionCode[] | undefined
+    >(REQUIRE_ANY_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
 
-    if (!requirePlatformAdmin && !requiredPermissions?.length) {
+    if (
+      !requirePlatformAdmin &&
+      !requiredPermissions?.length &&
+      !requiredAnyPermissions?.length
+    ) {
       return true;
     }
 
@@ -53,10 +61,11 @@ export class PermissionsGuard implements CanActivate {
       });
     }
 
+    const granted = this.permissionsService.getPermissionsForRole(
+      user.roleCode,
+    );
+
     if (requiredPermissions?.length) {
-      const granted = this.permissionsService.getPermissionsForRole(
-        user.roleCode,
-      );
       const missing = requiredPermissions.filter((p) => !granted.includes(p));
       if (missing.length > 0) {
         throw new ForbiddenException({
@@ -66,6 +75,24 @@ export class PermissionsGuard implements CanActivate {
             details: {
               required: missing,
               requiredRole: this.permissionsService.requiredRoleFor(missing),
+            },
+          },
+        });
+      }
+    }
+
+    if (requiredAnyPermissions?.length) {
+      const ok = requiredAnyPermissions.some((p) => granted.includes(p));
+      if (!ok) {
+        throw new ForbiddenException({
+          error: {
+            code: 'FORBIDDEN_ROLE',
+            message: 'Insufficient permissions',
+            details: {
+              requiredAny: requiredAnyPermissions,
+              requiredRole: this.permissionsService.requiredRoleFor(
+                requiredAnyPermissions,
+              ),
             },
           },
         });

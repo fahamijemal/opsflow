@@ -1,9 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const ROLE_CODES = ['admin', 'manager', 'staff'] as const;
+export const ROLE_CODES = ['admin', 'manager', 'staff', 'client'] as const;
+
+/** Roles that staff admin UI may assign via user CRUD (excludes portal `client`). */
+export const STAFF_ASSIGNABLE_ROLE_CODES = [
+  'admin',
+  'manager',
+  'staff',
+] as const;
 
 export type MatrixRoleCode = (typeof ROLE_CODES)[number];
+
+export type StaffAssignableRoleCode =
+  (typeof STAFF_ASSIGNABLE_ROLE_CODES)[number];
 
 export type PermissionMatrix = {
   version: string;
@@ -16,6 +26,7 @@ const ROLE_LABELS: Record<MatrixRoleCode, string> = {
   admin: 'Admin',
   manager: 'Manager',
   staff: 'Staff',
+  client: 'Client',
 };
 
 function loadMatrix(): PermissionMatrix {
@@ -36,8 +47,22 @@ export function getPermissionMatrix(): PermissionMatrix {
   return cached;
 }
 
+/** Test helper — clear cached matrix after mutating the JSON fixture. */
+export function clearPermissionMatrixCache(): void {
+  cached = null;
+}
+
 export function isMatrixRoleCode(value: string | null | undefined): value is MatrixRoleCode {
   return !!value && (ROLE_CODES as readonly string[]).includes(value);
+}
+
+export function isStaffAssignableRoleCode(
+  value: string | null | undefined,
+): value is StaffAssignableRoleCode {
+  return (
+    !!value &&
+    (STAFF_ASSIGNABLE_ROLE_CODES as readonly string[]).includes(value)
+  );
 }
 
 export function getPermissionsForRole(

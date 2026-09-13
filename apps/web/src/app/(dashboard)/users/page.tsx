@@ -6,11 +6,11 @@ import type {
   CreateUserRequest,
   InviteUserRequest,
   InviteUserResponse,
-  RoleCode,
   RoleDto,
+  StaffAssignableRoleCode,
   UserStatus,
 } from '@opsflow/shared';
-import { API_PATHS, ROLE_CODES } from '@opsflow/shared';
+import { API_PATHS, STAFF_ASSIGNABLE_ROLE_CODES } from '@opsflow/shared';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { ApiError, apiFetch, apiFetchPaginated } from '@/lib/api';
@@ -27,10 +27,15 @@ import {
   dataTableHeadClassName,
 } from '@/components/ui/DataTable';
 
-const ROLE_LABELS: Record<RoleCode, string> = {
+const ROLE_LABELS: Record<StaffAssignableRoleCode, string> = {
   admin: 'Admin',
   manager: 'Manager',
   staff: 'Staff',
+};
+
+const DISPLAY_ROLE_LABELS: Record<string, string> = {
+  ...ROLE_LABELS,
+  client: 'Client',
 };
 
 function statusLabel(status: UserStatus): string {
@@ -49,7 +54,7 @@ export default function UsersPage() {
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [department, setDepartment] = useState('');
-  const [roleCode, setRoleCode] = useState<RoleCode | ''>('staff');
+  const [roleCode, setRoleCode] = useState<StaffAssignableRoleCode | ''>('staff');
   const [formError, setFormError] = useState<string | null>(null);
   const [lastInvite, setLastInvite] = useState<InviteUserResponse | null>(null);
   const [copyHint, setCopyHint] = useState<string | null>(null);
@@ -151,7 +156,7 @@ export default function UsersPage() {
       nextRole,
     }: {
       id: string;
-      nextRole: RoleCode;
+      nextRole: StaffAssignableRoleCode;
     }) => {
       return apiFetch<AuthUserDto>(API_PATHS.userRole(id), {
         method: 'PATCH',
@@ -229,12 +234,15 @@ export default function UsersPage() {
   const users = usersQuery.data?.data ?? [];
   const meta = usersQuery.data?.meta;
   const roles = rolesQuery.data ?? [];
-  const roleOptions = roles.length
+  const roleOptions = (roles.length
     ? roles
-    : ROLE_CODES.map((code) => ({
+    : STAFF_ASSIGNABLE_ROLE_CODES.map((code) => ({
         code,
         name: ROLE_LABELS[code],
-      }));
+      }))
+  ).filter((r) =>
+    (STAFF_ASSIGNABLE_ROLE_CODES as readonly string[]).includes(r.code),
+  );
 
   return (
     <div>
@@ -358,7 +366,7 @@ export default function UsersPage() {
               <select
                 className="opsflow-input"
                 value={roleCode}
-                onChange={(e) => setRoleCode(e.target.value as RoleCode)}
+                onChange={(e) => setRoleCode(e.target.value as StaffAssignableRoleCode)}
                 required
               >
                 {roleOptions.map((r) => (
@@ -453,7 +461,7 @@ export default function UsersPage() {
               <select
                 className="opsflow-input"
                 value={roleCode}
-                onChange={(e) => setRoleCode(e.target.value as RoleCode | '')}
+                onChange={(e) => setRoleCode(e.target.value as StaffAssignableRoleCode | '')}
               >
                 <option value="">Unassigned</option>
                 {roleOptions.map((r) => (
@@ -552,7 +560,7 @@ export default function UsersPage() {
                         className="opsflow-input py-1.5"
                         value={u.roleCode ?? ''}
                         onChange={(e) => {
-                          const next = e.target.value as RoleCode;
+                          const next = e.target.value as StaffAssignableRoleCode;
                           if (!next || next === u.roleCode) return;
                           roleMutation.mutate({ id: u.id, nextRole: next });
                         }}
@@ -570,7 +578,7 @@ export default function UsersPage() {
                       </select>
                     ) : (
                       (u.roleCode
-                        ? ROLE_LABELS[u.roleCode] ?? u.roleCode
+                        ? DISPLAY_ROLE_LABELS[u.roleCode] ?? u.roleCode
                         : 'Unassigned')
                     )}
                   </td>

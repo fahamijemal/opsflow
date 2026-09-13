@@ -8,6 +8,7 @@ import { signIn } from 'next-auth/react';
 import { Suspense, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
 import { setAccessToken } from '@/lib/auth-token';
+import { homePathForRole, setRoleHint } from '@/lib/post-auth-home';
 
 const ROLE_LABELS: Record<string, string> = {
   admin: 'Admin',
@@ -57,11 +58,12 @@ function ActivateForm() {
     },
     onSuccess: async (data) => {
       setAccessToken(data.accessToken);
+      setRoleHint(data.user.roleCode);
       await signIn('credentials', {
         accessToken: data.accessToken,
         redirect: false,
       });
-      router.replace('/dashboard');
+      router.replace(homePathForRole(data.user.roleCode));
     },
     onError: (err: unknown) => {
       if (err instanceof ApiError) {

@@ -4,7 +4,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionsGuard } from './permissions.guard';
 import { PermissionsService } from './permissions.service';
-import { REQUIRE_PERMISSIONS_KEY } from './require-permissions.decorator';
+import { REQUIRE_ANY_PERMISSIONS_KEY, REQUIRE_PERMISSIONS_KEY } from './require-permissions.decorator';
 import type { RequestUser } from './current-user.decorator';
 
 function httpContext(user?: RequestUser) {
@@ -32,6 +32,7 @@ describe('PermissionsGuard', () => {
       userId: 'u1',
       email: 'staff@dev.local',
       roleCode: 'staff',
+      clientId: null,
       isPlatformAdmin: false,
     };
 
@@ -65,6 +66,7 @@ describe('PermissionsGuard', () => {
       userId: 'u2',
       email: 'new@dev.local',
       roleCode: null,
+      clientId: null,
       isPlatformAdmin: false,
     };
 
@@ -77,5 +79,25 @@ describe('PermissionsGuard', () => {
         return true;
       },
     );
+  });
+
+  it('allows clients:self:read via RequireAnyPermissions', () => {
+    const reflector = {
+      getAllAndOverride: (key: string) => {
+        if (key === REQUIRE_ANY_PERMISSIONS_KEY) {
+          return ['clients:read', 'clients:self:read'];
+        }
+        return undefined;
+      },
+    } as unknown as Reflector;
+    const guard = new PermissionsGuard(reflector, new PermissionsService());
+    const user: RequestUser = {
+      userId: 'u3',
+      email: 'client@dev.local',
+      roleCode: 'client',
+      clientId: 'c1',
+      isPlatformAdmin: false,
+    };
+    assert.equal(guard.canActivate(httpContext(user) as never), true);
   });
 });

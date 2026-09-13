@@ -5,6 +5,7 @@ export type RequestUser = {
   userId: string;
   email: string;
   roleCode: RoleCode | null;
+  clientId: string | null;
   isPlatformAdmin: boolean;
 };
 

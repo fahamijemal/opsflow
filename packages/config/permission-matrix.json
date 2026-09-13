@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "roles": {
     "admin": [
       "users:read",
@@ -26,7 +26,12 @@
       "analytics:read",
       "analytics:reports",
       "executive:read",
-      "executive:write"
+      "executive:write",
+      "services:write",
+      "services:read",
+      "service-requests:write",
+      "service-requests:comment",
+      "service-requests:read"
     ],
     "manager": [
       "users:read",
@@ -48,7 +53,12 @@
       "comments:read",
       "comments:write",
       "analytics:read",
-      "analytics:reports"
+      "analytics:reports",
+      "services:write",
+      "services:read",
+      "service-requests:write",
+      "service-requests:comment",
+      "service-requests:read"
     ],
     "staff": [
       "files:read",
@@ -61,7 +71,25 @@
       "workflows:read",
       "comments:read",
       "comments:write",
-      "analytics:read"
+      "analytics:read",
+      "services:read",
+      "service-requests:write",
+      "service-requests:comment",
+      "service-requests:read"
+    ],
+    "client": [
+      "clients:self:read",
+      "clients:self:write",
+      "services:read",
+      "service-requests:read",
+      "service-requests:write",
+      "service-requests:comment",
+      "workflows:read",
+      "workflows:instances:write",
+      "documents:read",
+      "documents:write",
+      "notifications:read",
+      "properties:read"
     ]
   }
 }

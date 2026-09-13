@@ -20,6 +20,7 @@ const ROLE_LABELS: Record<RoleCode, string> = {
   admin: 'Admin',
   manager: 'Manager',
   staff: 'Staff',
+  client: 'Client',
 };
 
 type AccessLevel = 'Full' | 'Edit only' | 'View only' | 'None';

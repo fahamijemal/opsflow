@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isStaffAssignableRoleCode, isUserStatusPatch } from '@opsflow/shared';
 import type {
   AuthUserDto,
   ChangePasswordRequest,
@@ -12,13 +13,12 @@ import type {
   InviteUserResponse,
   LoginActivityDto,
   PaginatedMeta,
-  RoleCode,
+  StaffAssignableRoleCode,
   UpdateMeRequest,
   UpdateUserRequest,
   UserStatus,
   UserStatusPatch,
 } from '@opsflow/shared';
-import { isRoleCode, isUserStatusPatch } from '@opsflow/shared';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
@@ -382,10 +382,10 @@ export class UsersService {
   async updateRole(
     actorUserId: string,
     id: string,
-    roleCode: RoleCode,
+    roleCode: StaffAssignableRoleCode,
   ): Promise<AuthUserDto> {
     await this.findUser(id);
-    if (!isRoleCode(roleCode)) {
+    if (!isStaffAssignableRoleCode(roleCode)) {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_ERROR',
@@ -475,8 +475,10 @@ export class UsersService {
     return { rawToken, expiresAt };
   }
 
-  private parseRequiredRole(roleCode: RoleCode | null | undefined): RoleCode {
-    if (!isRoleCode(roleCode)) {
+  private parseRequiredRole(
+    roleCode: StaffAssignableRoleCode | null | undefined,
+  ): StaffAssignableRoleCode {
+    if (!isStaffAssignableRoleCode(roleCode)) {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_ERROR',
@@ -488,12 +490,12 @@ export class UsersService {
   }
 
   private parseOptionalRole(
-    roleCode: RoleCode | null | undefined,
-  ): RoleCode | null {
+    roleCode: StaffAssignableRoleCode | null | undefined,
+  ): StaffAssignableRoleCode | null {
     if (roleCode === undefined || roleCode === null) {
       return null;
     }
-    if (!isRoleCode(roleCode)) {
+    if (!isStaffAssignableRoleCode(roleCode)) {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_ERROR',

@@ -14,7 +14,8 @@
 | Priority | Feature |
 |---|---|
 | Must | User registration and profile management (name, email, phone, department) |
-| Must | Role assignment per user: Admin, Manager, or Staff |
+| Must | Role assignment per user: Admin, Manager, Staff, or **Client** (portal) |
+| Must | Client self-registration + `User.clientId` link to Module 2 Client |
 | Should | Permission matrix view — a single screen showing which role can do what across all other modules |
 | Must | Admin panel to activate, deactivate, or reset a user's access |
 | Should | Login activity log — timestamp and status of each login attempt per user |
@@ -22,7 +23,7 @@
 
 ## Data model (key entities)
 
-- `User` (id, name, email, phone, department, role, status, createdAt)
+- `User` (id, name, email, phone, department, role, status, clientId?, createdAt)
 - `LoginActivity` (id, userId, timestamp, success, ipAddress)
 - `PermissionMatrix` — shared, versioned config at `packages/config/permission-matrix.json`, consumed by every other module's backend (not a database table). Versioned via semantic-version field; every change requires a coordinator-reviewed pull request.
 
@@ -42,9 +43,10 @@ Auth integration (NextAuth.js + JWT) is shared infrastructure — document route
 
 | Role | Access |
 |---|---|
-| Admin | Full CRUD on all users, can assign any role |
+| Admin | Full CRUD on all users, can assign any role including Client |
 | Manager | Can view team members in their scope, cannot change roles |
 | Staff | Can view and edit only their own profile |
+| Client | Portal only — self profile / own Client; no staff user admin |
 
 ## Acceptance criteria (testable)
 
@@ -59,8 +61,8 @@ Module 8 gates all other modules. See [integration.md](../00-product/integration
 
 ## Frontend
 
-- Routes: `/login`, `/activate` (auth); `/admin/users` (user management); `/profile` (self-service)
-- Design: [design-system.md §5.1, §5.9](../00-product/design-system.md#51-auth-module-8) — `DS-AUTH-SIGNIN`, `DS-AUTH-ACTIVATE`, `DS-USER-LIST`, `DS-PROFILE`
+- Routes: `/login`, `/register`, `/activate` (auth); `/admin/users` (user management); `/profile` (self-service); portal under `/portal` (customer-006)
+- Design: [design-system.md §5.1, §5.9](../00-product/design-system.md#51-auth-module-8) — `DS-AUTH-SIGNIN`, `DS-AUTH-REGISTER`, `DS-AUTH-ACTIVATE`, `DS-USER-LIST`, `DS-PROFILE`
 - Shell/tokens: [ui-001](../00-product/ui-001-dashboard-shell-auth.md)
 
 ## Feature backlog (granular specs)
@@ -78,6 +80,9 @@ Module 8 gates all other modules. See [integration.md](../00-product/integration
 | access-009 | Invite email delivery | implemented — [spec](./access-009-invite-email.md) · [plan](./access-009-invite-email-plan.md) · [tasks](./access-009-invite-email-tasks.md) |
 | access-010 | NextAuth frontend session | implemented — [spec](./access-010-nextauth-session.md) · [plan](./access-010-nextauth-session-plan.md) · [tasks](./access-010-nextauth-session-tasks.md) |
 | access-011 | Forgot password / reset via email | implemented — [spec](./access-011-forgot-password.md) · [plan](./access-011-forgot-password-plan.md) · [tasks](./access-011-forgot-password-tasks.md) |
+| access-012 | Client role & permissions | implemented — [spec](./access-012-client-role-permissions.md) · [plan](./access-012-client-role-permissions-plan.md) · [tasks](./access-012-client-role-permissions-tasks.md) |
+| access-013 | Client self-registration | implemented — [spec](./access-013-client-self-register.md) · [plan](./access-013-client-self-register-plan.md) · [tasks](./access-013-client-self-register-tasks.md) |
+| access-014 | User ↔ Client link (`clientId`) | implemented — [spec](./access-014-user-client-link.md) · [plan](./access-014-user-client-link-plan.md) · [tasks](./access-014-user-client-link-tasks.md) |
 
 ## Cross-cutting UI
 
