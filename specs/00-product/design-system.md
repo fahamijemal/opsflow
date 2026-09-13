@@ -116,6 +116,8 @@ Implement once; reuse across all modules.
 │ ● Dashboard         │  → /dashboard
 │   Properties        │  → /properties
 │   Clients           │  → /clients
+│   Services          │  → /services           (services:read)
+│   Service Requests  │  → /service-requests   (service-requests:read)
 │   Documents         │  → /documents
 │   Workflows         │  → /workflows
 │   Users             │  → /admin/users  (users:read)
@@ -168,8 +170,20 @@ Each screen has an ID for cross-referencing in module specs.
 | Fields | Email Address, Password (masked) |
 | Links | “Forgot password?” below password → `/login/forgot` ([access-011](../08-access/access-011-forgot-password.md)) |
 | Primary | Full-width dark button “Sign in” |
-| Footer | “Accounts are created by your administrator.” centered below card |
+| Footer | “Create a client account” → `/register` ([access-013](../08-access/access-013-client-self-register.md)); staff may still be invited by admin |
 | Errors | Inline under form; failed login does not clear email |
+
+#### `DS-AUTH-REGISTER`
+
+**Route:** `/register`  
+**Spec link:** access-013
+
+| Element | Specification |
+|---------|---------------|
+| Layout | Same centered card pattern as sign-in |
+| Fields | Name, Email, Password, Confirm password; optional Phone, Company |
+| Primary | “Create account” → activation instructions |
+| Footer | Link back to `/login` |
 
 #### `DS-AUTH-ACTIVATE`
 
@@ -182,7 +196,7 @@ Each screen has an ID for cross-referencing in module specs.
 | Subtitle | “Set a password to activate your account” |
 | Read-only | Name, Email, Role (assigned by admin at invite) |
 | Editable | Password (min 8 chars hint), Confirm password |
-| Primary | “Activate account” → JWT session → redirect `/dashboard` |
+| Primary | “Activate account” → JWT session → redirect `/dashboard` (staff) or `/portal` (client) |
 | Footer | “© OpsFlow” |
 
 ---
@@ -270,6 +284,25 @@ Each screen has an ID for cross-referencing in module specs.
 | Section: Linked Properties | Property name, unit/detail, type; link to property detail |
 | Section: Linked Documents | Filename, status/date |
 | Notes | CommentBox “Add a note or update…” / “Post Note” |
+| Section: Service Requests | Title, service, status, progress %, slaState; link to request detail (customer-007) |
+
+#### `DS-PORTAL-HOME`
+
+**Route:** `/portal`  
+**Spec link:** customer-006
+
+| Element | Specification |
+|---------|---------------|
+| Shell | Portal nav: My Services, Browse services, Profile; notification bell |
+| Hero | Welcome + short firm services message |
+| Shortcuts | Cards/links to My Services and catalog |
+
+#### `DS-PORTAL-PROFILE`
+
+**Route:** `/portal/profile`  
+**Spec link:** customer-005, customer-006
+
+Self-service client profile: name, phone, address fields, company/job title; email read-only; no role/manager fields.
 
 ---
 
@@ -384,7 +417,7 @@ This alternate executive layout is **not in SRS v1.0**. Do not implement until a
 | Header | “Users”; subtitle “Manage team access and permissions across the suite.”; “Add user” |
 | Table columns | Name, Department, Role, Status |
 | Status | Active (green), Deactivated (muted) |
-| Section below | **Permission Matrix** — grid MODULE × {ADMIN, MANAGER, STAFF} with cells View only / Edit only / None |
+| Section below | **Permission Matrix** — grid MODULE × {ADMIN, MANAGER, STAFF, CLIENT} with cells View only / Edit only / None |
 
 #### `DS-PROFILE`
 
@@ -392,6 +425,56 @@ This alternate executive layout is **not in SRS v1.0**. Do not implement until a
 **Spec link:** access-004
 
 Self-service form: name, phone, department editable; email and role read-only.
+
+---
+
+### 5.10 Module 9 — Service Catalog & Requests
+
+#### `DS-SERVICE-CATALOG`
+
+**Route:** `/services` (staff), `/portal/services` (client)  
+**Spec link:** service-001, service-002
+
+| Element | Specification |
+|---------|---------------|
+| Header | “Services”; staff: “Add service”; client: browse Published only |
+| List/cards | Name, category, short description, status (staff) |
+| CTA (portal) | “Request this service” |
+
+#### `DS-MY-SERVICES`
+
+**Route:** `/portal/my-services`  
+**Spec link:** service-005
+
+| Element | Specification |
+|---------|---------------|
+| Header | “My Services” |
+| Rows | Title, service name, status, progress %, current stage, slaState |
+| Empty | CTA to catalog |
+
+#### `DS-REQUEST-DETAIL`
+
+**Route:** `/service-requests/[id]`, `/portal/service-requests/[id]`  
+**Spec link:** service-004, service-006, workflow-008
+
+| Element | Specification |
+|---------|---------------|
+| Header | Title; status; slaState badge |
+| Body | Description, budget/timeline notes |
+| Workflow | StageStepper with due dates / progress |
+| Thread | RequestComment list + composer |
+| Docs | Linked documents |
+
+#### `DS-REQUEST-QUEUE`
+
+**Route:** `/service-requests`  
+**Spec link:** service-007
+
+| Element | Specification |
+|---------|---------------|
+| Header | “Service requests” |
+| Filters | assignedTo (me), status, slaState |
+| Table | Title, client, service, status, progress, slaState, assignee |
 
 ---
 

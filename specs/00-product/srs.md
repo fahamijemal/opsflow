@@ -53,15 +53,18 @@ This SRS was produced and is maintained using a four-stage requirements-engineer
 
 ### 1.3 Scope
 
-OpsFlow is a unified institutional operations platform being built collaboratively by seven interns at GoldenAge Technology PLC. The system consolidates property management, client relationships, document handling, workflow automation, analytics, real-time collaboration, executive decision support, and user access management into a single, cohesive application.
+OpsFlow is a unified operations platform for a **technology/service firm** (e.g. GoldenAge Technology PLC) that delivers software and IT services to its customers while also managing institutional properties. It consolidates property management, client relationships, a **service catalog and service requests**, document handling, workflow-driven delivery, analytics, real-time collaboration, executive decision support, and user access management — including a **client portal** so external customers can register, request services, and track delivery.
 
-Rather than disconnected mini-projects, OpsFlow is architected as one monorepo application with eight feature modules sharing a common design system, authentication layer, and database schema. Each team member owns one or more modules end-to-end — from data model through UI — while adhering to shared architectural standards so all eight modules integrate seamlessly into a single working product by the end of the internship.
+OpsFlow is **not** a third-party software marketplace or multi-vendor SaaS storefront. The firm using OpsFlow is the service provider; clients are that firm’s customers.
+
+Rather than disconnected mini-projects, OpsFlow is architected as one monorepo application with nine feature modules sharing a common design system, authentication layer, and database schema. Each team member owns one or more modules end-to-end — from data model through UI — while adhering to shared architectural standards so all modules integrate seamlessly into a single working product by the end of the internship.
 
 #### 1.3.1 In Scope
 
-- Eight functional modules as detailed in Section 4.
-- Shared authentication and role-based access control (RBAC) across all modules.
-- A unified dashboard shell that all eight modules plug into.
+- Nine functional modules as detailed in Section 4 (Modules 1–8 plus Module 9 Service Catalog & Requests).
+- Shared authentication and role-based access control (RBAC), including role **Client** for the customer portal.
+- Client self-registration, service catalog browse, service request intake, delivery workflows, and in-app notifications.
+- A unified dashboard shell (staff) and portal shell (clients).
 - REST API layer built with NestJS, backed by a single shared PostgreSQL database.
 - Responsive web interface (desktop-first, tablet-usable).
 - Deployment to a staging environment accessible by the CEO for review.
@@ -69,9 +72,11 @@ Rather than disconnected mini-projects, OpsFlow is architected as one monorepo a
 #### 1.3.2 Out of Scope (for this internship cycle)
 
 - Native mobile applications (iOS/Android).
-- Multi-tenant SaaS billing (OpsFlow is built for internal GoldenAge use, not resale, in this phase).
-- Offline-first functionality (may be considered in a future phase).
-- Third-party marketplace integrations beyond what is explicitly listed per module.
+- Multi-tenant SaaS billing / payments / Stripe invoicing (OpsFlow is built for the firm’s own operations, not resale billing, in this phase).
+- Third-party marketplace of external vendors.
+- Estimate/quotation as a stored financial artifact; post-completion client ratings; private staff-only request notes; automated SLA escalation/reassignment (visibility and in-app notify only).
+- Email notification channel (in-app only in v1); offline-first functionality.
+- Full BPMN / branching visual workflow designer.
 
 ### 1.4 Objectives
 
@@ -96,7 +101,9 @@ Rather than disconnected mini-projects, OpsFlow is architected as one monorepo a
 
 ### 2.1 Product Perspective
 
-OpsFlow is a new, self-contained internal system — it is not a replacement for or integration with any existing GoldenAge software. It is built as a single Turborepo monorepo (frontend, backend, and shared packages) backed by one PostgreSQL database, deployed to a shared staging environment.
+OpsFlow is a new, self-contained system for the firm’s internal team **and** its external customers (client portal). It is not a replacement for or integration with any existing GoldenAge software. It is built as a single Turborepo monorepo (frontend, backend, and shared packages) backed by one PostgreSQL database, deployed to a shared staging environment.
+
+**Canonical delivery chain:** `Client` → `Service` (catalog) → `ServiceRequest` (engagement) → `WorkflowInstance` (delivery) → completed. Properties remain a separate business domain.
 
 ### 2.2 User Classes and Characteristics
 
@@ -104,9 +111,10 @@ Consolidated from role definitions previously scattered across each module's Acc
 
 | Role | Typical goals | Typical tasks | Technical proficiency assumed |
 |---|---|---|---|
-| Admin | Full operational and system control; ultimate accountability for data integrity and access. | Create/edit/delete records across all modules; assign roles; manage templates; approve escalations. | Comfortable with dashboards and admin panels; no coding required. |
-| Manager | Run day-to-day operations for their assigned properties/clients; keep workflows moving. | Create/edit properties and clients; advance workflow stages assigned to them; upload documents; view analytics. | Comfortable with business software (spreadsheets, CRMs). |
-| Staff | Execute assigned tasks; log activity; stay informed without needing edit access to core records. | Create maintenance requests; log client contacts; view/download documents; view summary dashboard. | Basic computer literacy. |
+| Admin | Full operational and system control; ultimate accountability for data integrity and access. | Create/edit/delete records across all modules; assign roles; manage service catalog and templates; approve escalations. | Comfortable with dashboards and admin panels; no coding required. |
+| Manager | Run day-to-day operations for properties, clients, and service delivery; keep workflows moving. | Create/edit properties and clients; advance workflow stages; manage service requests; view analytics. | Comfortable with business software (spreadsheets, CRMs). |
+| Staff | Execute assigned delivery and ops tasks; stay informed without needing full edit access. | Work assigned service requests; advance assigned stages; log client contacts; view/download documents. | Basic computer literacy. |
+| Client (portal) | Request and track software/IT services from the firm; keep their profile current. | Self-register; browse published services; submit service requests; comment on own requests; advance client-assigned workflow stages; upload documents on own requests. | Basic web literacy; self-explanatory portal UI. |
 | Executive / CEO (Admin-tier) | Get a single-screen view of organizational health without digging through operational modules. | Review executive summary; flag stalled items; log decisions. | Non-technical; UI must be self-explanatory with no training. |
 
 ### 2.3 Operating Environment
@@ -186,7 +194,7 @@ Each intern works inside their own feature folder on both frontend and backend, 
 
 The v1.1 SRS used `linkedEntityType` / `linkedEntityId` pairs on Document, WorkflowInstance, Comment, and ExecutiveNote without defining the convention, creating a risk that each module owner would encode it differently. This version fixes the convention explicitly:
 
-- `linkedEntityType` is a shared TypeScript string-literal union defined once in `packages/types/` (`"Property" | "Client" | "Document" | "WorkflowInstance"`), not a free-text string in any individual module.
+- `linkedEntityType` is a shared TypeScript string-literal union defined once in `packages/types/` (`"Property" | "Client" | "Document" | "WorkflowInstance" | "Service" | "ServiceRequest"`), not a free-text string in any individual module.
 - `linkedEntityId` is always the target row's UUID; no module may substitute a composite or human-readable key.
 - Every backend module that writes a polymorphic reference must validate `linkedEntityType` against the shared enum before insert — this is a Must-priority requirement for Modules 3, 4, 6, and 7.
 
@@ -210,6 +218,7 @@ Each module's complete specification lives in its README:
 | 6 | Real-Time Collaboration | [specs/06-collaboration/README.md](../06-collaboration/README.md) |
 | 7 | Executive Decision Support | [specs/07-executive/README.md](../07-executive/README.md) |
 | 8 | User & Access Management | [specs/08-access/README.md](../08-access/README.md) |
+| 9 | Service Catalog & Requests | [specs/09-service/README.md](../09-service/README.md) |
 
 ### 4.0 Team Structure & Module Ownership
 
@@ -223,6 +232,7 @@ Each module's complete specification lives in its README:
 | 6 | Real-Time Collaboration | Abubeker Assefa |
 | 7 | Executive Decision Support | Abdulgeni Abdulaziz |
 | 8 | User & Access Management | Kalid Abdulkerim Behre |
+| 9 | Service Catalog & Requests | TBD — coordinator assign |
 
 > **Note:** Section 4.0's ownership table lists Module 4 (Workflow Automation) as owned by Kalid Abdulkerim Behre and Module 8 (User & Access Management) as owned by Kalid Jemal. The individual module headers in Section 4 (4.4 and 4.8) reverse this attribution — see [04-workflow/README.md](../04-workflow/README.md) and [08-access/README.md](../08-access/README.md), reproduced exactly as they appear in the source document.
 

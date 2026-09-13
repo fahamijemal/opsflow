@@ -25,28 +25,34 @@ opsflow/
 
 ## Module boundaries
 
-Each intern works inside their own feature folder on both frontend and backend, but all eight share the same authentication context, design system, and database.
+Each intern works inside their own feature folder on both frontend and backend, but all modules share the same authentication context, design system, and database.
 
 | Module | Frontend | Backend |
 |--------|----------|---------|
 | 1 Property | `apps/web/app/(dashboard)/properties/` | `apps/api/src/properties/` |
-| 2 Customer | `apps/web/app/(dashboard)/clients/` | `apps/api/src/clients/` |
+| 2 Customer | `apps/web/app/(dashboard)/clients/` + portal profile | `apps/api/src/clients/` |
 | 3 Document | `apps/web/app/(dashboard)/documents/` | `apps/api/src/documents/` |
 | 4 Workflow | `apps/web/app/(dashboard)/workflows/` | `apps/api/src/workflows/` |
 | 5 BI | `apps/web/app/(dashboard)/analytics/` | `apps/api/src/analytics/` |
 | 6 Collaboration | (shared components + WS client) | `apps/api/src/collaboration/` |
 | 7 Executive | `apps/web/app/(dashboard)/executive/` | `apps/api/src/executive/` |
-| 8 Access | `apps/web/app/(dashboard)/admin/` | `apps/api/src/users/` |
+| 8 Access | `apps/web/app/(dashboard)/admin/` + auth/register | `apps/api/src/users/` + auth |
+| 9 Service | `apps/web/app/(dashboard)/services/`, `app/portal/services/` | `apps/api/src/services/` |
+
+Portal shell: `apps/web/app/portal/` for role `client` (My Services, catalog, request detail, profile).
 
 ## Polymorphic association convention
 
-Defined in SRS v1.0 §3.3. Required for Modules 3, 4, 6, and 7.
+Defined in SRS v1.0 §3.3. Required for Modules 3, 4, 6, 7, and 9.
 
-- `linkedEntityType`: shared union in `packages/types/` — `"Property" | "Client" | "Document" | "WorkflowInstance"`
+- `linkedEntityType`: shared union in `packages/types/` — `"Property" | "Client" | "Document" | "WorkflowInstance" | "Service" | "ServiceRequest"`
 - `linkedEntityId`: always UUID of the target row
 - Backend must validate `linkedEntityType` against the shared enum before insert
+- Delivery workflows and client request attachments prefer `ServiceRequest`
 
-Used on: `Document`, `WorkflowInstance`, `Comment`, `ExecutiveNote`.
+Used on: `Document`, `WorkflowInstance`, `Comment`, `ExecutiveNote`, Notification deep-links.
+
+`User.clientId` (nullable FK → Client) links portal accounts to CRM records (Module 8 + Module 2).
 
 ## System architecture diagram
 
@@ -76,6 +82,7 @@ flowchart TB
     M6[6 Collaboration]
     M7[7 Executive]
     M8[8 User & Access]
+    M9[9 Service Catalog & Requests]
   end
 
   subgraph data [Data Layer]
@@ -92,21 +99,23 @@ flowchart TB
 
 ## Data flow diagram
 
-*Figure 2 — Level 1 data flow across all eight modules.*
+*Figure 2 — Level 1 data flow across modules (staff + client portal).*
 
 ```mermaid
 flowchart LR
-  User[Admin / Manager / Staff]
+  Staff[Admin / Manager / Staff]
+  ClientUser[Client portal user]
   Auth[NextAuth + JWT + RBAC]
   Router[Module Router]
-  Ops[Property / Client / Document / Workflow Data]
+  Ops[Property / Client / Document / Workflow / ServiceRequest]
   Collab[Comment / Notification Data]
   DB[(Shared PostgreSQL)]
   BI[Module 5 BI Aggregation]
   Exec[Module 7 Executive Aggregation]
   RT[WebSocket / SSE Broadcast]
 
-  User --> Auth
+  Staff --> Auth
+  ClientUser --> Auth
   Auth -->|allow/deny| Router
   Router --> Ops
   Router --> Collab
@@ -115,7 +124,8 @@ flowchart LR
   DB --> BI
   DB --> Exec
   Collab --> RT
-  RT --> User
+  RT --> Staff
+  RT --> ClientUser
 ```
 
 ## Sequence diagram — workflow stage transition
@@ -194,21 +204,22 @@ Additional approved screens: auth (`DS-AUTH-*`), client/document lists & details
 
 ## Backend conventions
 
-- One NestJS app with **eight feature modules** + shared auth/guards.
+- One NestJS app with **nine feature modules** + shared auth/guards.
 - Controllers expose REST APIs (see [api-conventions.md](./api-conventions.md)).
 - Domain logic in services; persistence via Prisma.
-- Cross-module: shared DB reads for BI/Executive; events for Module 4 → Module 6 notifications; no hardcoded role logic per module.
+- Cross-module: shared DB reads for BI/Executive; events for Module 4 / Module 9 → Module 6 notifications; no hardcoded role logic per module.
 
 ## Auth & RBAC
 
 - NextAuth.js (frontend) + JWT (backend).
-- Module 8 owns users, roles, and `packages/config/permission-matrix.json`.
+- Module 8 owns users, roles (including `client`), `User.clientId`, and `packages/config/permission-matrix.json`.
 - Every module checks the permission matrix server-side before create/update/delete.
+- Client portal users are scoped to their own Client / ServiceRequests.
 
 ## Real-time
 
 - Module 6 owns WebSocket/SSE transport (Socket.IO or SSE).
-- Workflow stage transitions emit events consumed by Module 6.
+- Workflow stage transitions and ServiceRequest comment/SLA events emit notifications consumed by Module 6 (in-app).
 - WebSocket events: `entity:comment:new`, `presence:join`, `presence:leave`.
 
 ## BI & Executive
@@ -216,14 +227,15 @@ Additional approved screens: auth (`DS-AUTH-*`), client/document lists & details
 - Module 5 and 7 are primarily read/aggregate consumers.
 - No silent writes into operational modules from BI/Executive.
 
-## Build order (SRS v1.0)
+## Build order (SRS v1.0 — extended)
 
-1. **Module 8** — User & Access (permission matrix, auth integration)
-2. **Modules 1 & 2** — Property + Customer (foundational CRUD)
-3. **Module 3** — Document (polymorphic links)
-4. **Module 4** — Workflow (+ Module 6 notification integration)
-5. **Module 6** — Real-Time Collaboration
-6. **Modules 5 & 7** — BI + Executive (Week 4)
+1. **Module 8** — User & Access (permission matrix, auth, client role + register)
+2. **Modules 1 & 2** — Property + Customer (foundational CRUD + full client profile)
+3. **Module 3** — Document (polymorphic links including ServiceRequest)
+4. **Module 9** — Service catalog + ServiceRequest intake (+ portal My Services)
+5. **Module 4** — Workflow delivery (+ request binding, SLA visibility)
+6. **Module 6** — Collaboration + portal/request notification triggers
+7. **Modules 5 & 7** — BI + Executive (Week 4)
 
 ## Decisions (locked for v1.0)
 

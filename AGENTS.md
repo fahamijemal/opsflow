@@ -23,8 +23,8 @@ This repository uses **Spec-Driven Development (SDD)**. Specs under `specs/` are
 
 1. **No spec → no code.** Every feature PR links to an approved spec under `specs/`.
 2. **Do not invent APIs, tables, or events** not defined in [`specs/00-product/srs.md`](./specs/00-product/srs.md) or the owning module README.
-3. **Module boundaries.** Each of the eight modules owns its domain. Cross-module access goes through published contracts (API / events / shared read models), never by reaching into another module's tables or internals.
-4. **Module 8 first.** User & Access Management owns auth/RBAC; every other module checks `packages/config/permission-matrix.json` — no hardcoded role logic.
+3. **Module boundaries.** Each of the nine modules owns its domain. Cross-module access goes through published contracts (API / events / shared read models), never by reaching into another module's tables or internals.
+4. **Module 8 first.** User & Access Management owns auth/RBAC (including role `client` and `User.clientId`); every other module checks `packages/config/permission-matrix.json` — no hardcoded role logic.
 5. **Polymorphic convention.** `linkedEntityType` / `linkedEntityId` use the shared union in `packages/types/` — see [architecture.md](./specs/00-product/architecture.md).
 6. **TypeScript strict.** Prefer explicit types at module boundaries; avoid `any`. Acceptance criteria are the definition of done. After implementing, verify against the module spec checklist.
 
@@ -40,6 +40,7 @@ This repository uses **Spec-Driven Development (SDD)**. Specs under `specs/` are
 | 6 | Real-Time Collaboration | Abubeker Assefa | `specs/06-collaboration/` |
 | 7 | Executive Decision Support | Abdulgeni Abdulaziz | `specs/07-executive/` |
 | 8 | User & Access Management | Kalid Abdulkerim Behre | `specs/08-access/` |
+| 9 | Service Catalog & Requests | TBD — coordinator assign | `specs/09-service/` |
 
 System-wide specs live in `specs/00-product/`.
 
@@ -54,7 +55,9 @@ System-wide specs live in `specs/00-product/`.
 ## Out of scope unless specified
 
 - Native mobile apps
-- Multi-tenant SaaS billing (internal GoldenAge use in this phase)
+- Multi-tenant SaaS billing / payments (internal firm use in this phase)
+- Software marketplace of third-party vendors
+- Estimate financial artifacts, post-completion ratings, private staff-only request notes, automated SLA escalation
 - Alternative stacks or parallel frameworks
 - Admin "god" APIs that bypass module contracts
 - BI / Executive **writes** into operational modules without an explicit contract
@@ -65,12 +68,13 @@ System-wide specs live in `specs/00-product/`.
 
 Templates: `specs/_templates/`
 
-## Build order (SRS v1.0)
+## Build order (SRS v1.0 — extended)
 
-1. Module 8 — User & Access  
-2. Modules 1 & 2 — Property + Customer  
-3. Module 3 — Document  
-4. Module 4 + 6 — Workflow + Collaboration  
-5. Modules 5 & 7 — BI + Executive  
+1. Module 8 — User & Access (incl. client portal auth)
+2. Modules 1 & 2 — Property + Customer 
+3. Module 3 — Document 
+4. Module 9 — Service catalog + ServiceRequest
+5. Module 4 + 6 — Workflow + Collaboration (delivery + notifications)
+6. Modules 5 & 7 — BI + Executive 
 
 See [`specs/00-product/timeline.md`](./specs/00-product/timeline.md).
