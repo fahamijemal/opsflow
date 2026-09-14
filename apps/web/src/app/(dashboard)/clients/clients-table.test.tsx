@@ -12,6 +12,13 @@ const row: ClientDto = {
   email: 'sarah@example.com',
   phone: '+251911000000',
   status: 'Active',
+  address: null,
+  city: null,
+  country: null,
+  companyName: null,
+  jobTitle: null,
+  website: null,
+  assignedManagerUserId: null,
   createdAt: '2026-08-13T12:00:00.000Z',
   updatedAt: '2026-08-13T12:00:00.000Z',
 };

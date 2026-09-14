@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -14,7 +15,10 @@ import {
   CurrentUser,
   type RequestUser,
 } from '../foundation/auth/current-user.decorator';
-import { RequirePermissions } from '../foundation/auth/require-permissions.decorator';
+import {
+  RequireAnyPermissions,
+  RequirePermissions,
+} from '../foundation/auth/require-permissions.decorator';
 import { ClientsService } from './clients.service';
 
 @Controller('api/v1/clients')
@@ -42,9 +46,20 @@ export class ClientsController {
   }
 
   @Get(':id')
-  @RequirePermissions('clients:read')
-  async getById(@Param('id', ParseUUIDPipe) id: string) {
-    const data = await this.clientsService.getById(id);
+  @RequireAnyPermissions('clients:read', 'clients:self:read')
+  async getById(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const access = this.assertClientAccess(
+      user,
+      id,
+      'clients:read',
+      'clients:self:read',
+    );
+    const data = await this.clientsService.getById(id, {
+      omitNotes: access === 'self',
+    });
     return { data };
   }
 
@@ -59,6 +74,14 @@ export class ClientsController {
       email?: string;
       phone?: string | null;
       status?: string;
+      address?: string | null;
+      city?: string | null;
+      country?: string | null;
+      companyName?: string | null;
+      jobTitle?: string | null;
+      notes?: string | null;
+      website?: string | null;
+      assignedManagerUserId?: string | null;
     },
   ) {
     const data = await this.clientsService.create(body);
@@ -82,8 +105,9 @@ export class ClientsController {
   }
 
   @Patch(':id')
-  @RequirePermissions('clients:write')
+  @RequireAnyPermissions('clients:write', 'clients:self:write')
   async update(
+    @CurrentUser() user: RequestUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body()
     body: {
@@ -92,9 +116,53 @@ export class ClientsController {
       email?: string;
       phone?: string | null;
       status?: string;
+      address?: string | null;
+      city?: string | null;
+      country?: string | null;
+      companyName?: string | null;
+      jobTitle?: string | null;
+      notes?: string | null;
+      website?: string | null;
+      assignedManagerUserId?: string | null;
     },
   ) {
-    const data = await this.clientsService.update(id, body);
+    const access = this.assertClientAccess(
+      user,
+      id,
+      'clients:write',
+      'clients:self:write',
+    );
+    const data = await this.clientsService.update(id, body, {
+      selfUpdate: access === 'self',
+    });
     return { data };
+  }
+
+  private assertClientAccess(
+    user: RequestUser,
+    clientId: string,
+    staffPermission: 'clients:read' | 'clients:write',
+    selfPermission: 'clients:self:read' | 'clients:self:write',
+  ): 'staff' | 'self' {
+    const { getPermissionsForRole } = require('@opsflow/config') as {
+      getPermissionsForRole: (role: string | null) => string[];
+    };
+    const granted = getPermissionsForRole(user.roleCode);
+    if (granted.includes(staffPermission)) {
+      return 'staff';
+    }
+    if (
+      granted.includes(selfPermission) &&
+      user.clientId &&
+      user.clientId === clientId
+    ) {
+      return 'self';
+    }
+    throw new ForbiddenException({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Insufficient permissions for this client',
+      },
+    });
   }
 }

@@ -30,6 +30,14 @@ export type CreateClientInput = {
   email?: string;
   phone?: string | null;
   status?: string;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  companyName?: string | null;
+  jobTitle?: string | null;
+  notes?: string | null;
+  website?: string | null;
+  assignedManagerUserId?: string | null;
 };
 
 export type UpdateClientInput = {
@@ -38,6 +46,14 @@ export type UpdateClientInput = {
   email?: string;
   phone?: string | null;
   status?: string;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  companyName?: string | null;
+  jobTitle?: string | null;
+  notes?: string | null;
+  website?: string | null;
+  assignedManagerUserId?: string | null;
 };
 
 export type ListClientsFilters = {
@@ -52,6 +68,16 @@ export type CreateContactLogInput = {
   notes?: string;
 };
 
+export type ClientDtoOptions = {
+  /** When true, omit staff-only `notes` (portal self read). */
+  omitNotes?: boolean;
+};
+
+export type UpdateClientOptions = {
+  /** Portal self write — allowlisted fields only. */
+  selfUpdate?: boolean;
+};
+
 export const CLIENT_SORT_FIELDS = [
   'createdAt',
   'name',
@@ -61,7 +87,19 @@ export const CLIENT_SORT_FIELDS = [
   'updatedAt',
 ] as const;
 
+const SELF_UPDATE_KEYS = new Set([
+  'phone',
+  'address',
+  'city',
+  'country',
+  'companyName',
+  'jobTitle',
+  'website',
+]);
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function validationError(message: string): never {
   throw new BadRequestException({
@@ -100,7 +138,10 @@ export class ClientsService {
     };
   }
 
-  async getById(id: string): Promise<ClientDto> {
+  async getById(
+    id: string,
+    options: ClientDtoOptions = {},
+  ): Promise<ClientDto> {
     const row = await this.prisma.client.findUnique({
       where: { id },
       include: {
@@ -123,7 +164,7 @@ export class ClientsService {
       });
     }
     const { contactLogs, occupancyRecords, ...client } = row;
-    return this.toClientDto(client, contactLogs, occupancyRecords);
+    return this.toClientDto(client, contactLogs, occupancyRecords, options);
   }
 
   async create(input: CreateClientInput): Promise<ClientDto> {
@@ -132,10 +173,38 @@ export class ClientsService {
     const email = this.parseEmail(input.email);
     const phone = this.parsePhone(input.phone);
     const status = this.parseStatus(input.status, true);
+    const address = this.parseOptionalText(input.address, 'address', 500);
+    const city = this.parseOptionalText(input.city, 'city', 120);
+    const country = this.parseOptionalText(input.country, 'country', 120);
+    const companyName = this.parseOptionalText(
+      input.companyName,
+      'companyName',
+      200,
+    );
+    const jobTitle = this.parseOptionalText(input.jobTitle, 'jobTitle', 120);
+    const notes = this.parseOptionalText(input.notes, 'notes', 4000);
+    const website = this.parseOptionalText(input.website, 'website', 500);
+    const assignedManagerUserId = await this.parseManagerId(
+      input.assignedManagerUserId,
+    );
 
     try {
       const row = await this.prisma.client.create({
-        data: { name, type, email, phone, status },
+        data: {
+          name,
+          type,
+          email,
+          phone,
+          status,
+          address,
+          city,
+          country,
+          companyName,
+          jobTitle,
+          notes,
+          website,
+          assignedManagerUserId,
+        },
       });
       return this.toClientDto(row);
     } catch (err) {
@@ -143,7 +212,11 @@ export class ClientsService {
     }
   }
 
-  async update(id: string, input: UpdateClientInput): Promise<ClientDto> {
+  async update(
+    id: string,
+    input: UpdateClientInput,
+    options: UpdateClientOptions = {},
+  ): Promise<ClientDto> {
     const existing = await this.prisma.client.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException({
@@ -152,6 +225,10 @@ export class ClientsService {
           message: 'Client not found',
         },
       });
+    }
+
+    if (options.selfUpdate) {
+      return this.updateSelf(id, input);
     }
 
     const data: Prisma.ClientUpdateInput = {};
@@ -170,6 +247,36 @@ export class ClientsService {
     if (input.status !== undefined) {
       data.status = this.parseStatus(input.status, false);
     }
+    if (input.address !== undefined) {
+      data.address = this.parseOptionalText(input.address, 'address', 500);
+    }
+    if (input.city !== undefined) {
+      data.city = this.parseOptionalText(input.city, 'city', 120);
+    }
+    if (input.country !== undefined) {
+      data.country = this.parseOptionalText(input.country, 'country', 120);
+    }
+    if (input.companyName !== undefined) {
+      data.companyName = this.parseOptionalText(
+        input.companyName,
+        'companyName',
+        200,
+      );
+    }
+    if (input.jobTitle !== undefined) {
+      data.jobTitle = this.parseOptionalText(input.jobTitle, 'jobTitle', 120);
+    }
+    if (input.notes !== undefined) {
+      data.notes = this.parseOptionalText(input.notes, 'notes', 4000);
+    }
+    if (input.website !== undefined) {
+      data.website = this.parseOptionalText(input.website, 'website', 500);
+    }
+    if (input.assignedManagerUserId !== undefined) {
+      data.assignedManager = await this.resolveManagerRelation(
+        input.assignedManagerUserId,
+      );
+    }
 
     if (Object.keys(data).length === 0) {
       validationError('at least one field is required');
@@ -181,6 +288,55 @@ export class ClientsService {
     } catch (err) {
       this.rethrowUnique(err);
     }
+  }
+
+  private async updateSelf(
+    id: string,
+    input: UpdateClientInput,
+  ): Promise<ClientDto> {
+    for (const key of Object.keys(input)) {
+      if (!SELF_UPDATE_KEYS.has(key)) {
+        if ((input as Record<string, unknown>)[key] !== undefined) {
+          validationError(
+            `clients cannot update field "${key}" on self profile`,
+          );
+        }
+      }
+    }
+
+    const data: Prisma.ClientUpdateInput = {};
+    if (input.phone !== undefined) {
+      data.phone = this.parsePhone(input.phone);
+    }
+    if (input.address !== undefined) {
+      data.address = this.parseOptionalText(input.address, 'address', 500);
+    }
+    if (input.city !== undefined) {
+      data.city = this.parseOptionalText(input.city, 'city', 120);
+    }
+    if (input.country !== undefined) {
+      data.country = this.parseOptionalText(input.country, 'country', 120);
+    }
+    if (input.companyName !== undefined) {
+      data.companyName = this.parseOptionalText(
+        input.companyName,
+        'companyName',
+        200,
+      );
+    }
+    if (input.jobTitle !== undefined) {
+      data.jobTitle = this.parseOptionalText(input.jobTitle, 'jobTitle', 120);
+    }
+    if (input.website !== undefined) {
+      data.website = this.parseOptionalText(input.website, 'website', 500);
+    }
+
+    if (Object.keys(data).length === 0) {
+      validationError('at least one field is required');
+    }
+
+    const row = await this.prisma.client.update({ where: { id }, data });
+    return this.toClientDto(row, undefined, undefined, { omitNotes: true });
   }
 
   async addContactLog(
@@ -288,6 +444,21 @@ export class ClientsService {
     return trimmed;
   }
 
+  private parseOptionalText(
+    value: string | null | undefined,
+    field: string,
+    max: number,
+  ): string | null {
+    if (value === undefined || value === null || String(value).trim() === '') {
+      return null;
+    }
+    const trimmed = String(value).trim();
+    if (trimmed.length > max) {
+      validationError(`${field} must be at most ${max} characters`);
+    }
+    return trimmed;
+  }
+
   private parseType(value: string | undefined): ClientType {
     const trimmed = value?.trim() ?? '';
     if (!isClientType(trimmed)) {
@@ -332,6 +503,39 @@ export class ClientsService {
     return trimmed;
   }
 
+  private async parseManagerId(
+    value: string | null | undefined,
+  ): Promise<string | null> {
+    if (value === undefined || value === null || String(value).trim() === '') {
+      return null;
+    }
+    const id = String(value).trim();
+    if (!UUID_RE.test(id)) {
+      validationError('assignedManagerUserId must be a valid UUID');
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!user) {
+      validationError('assignedManagerUserId does not reference a user');
+    }
+    return id;
+  }
+
+  private async resolveManagerRelation(
+    value: string | null | undefined,
+  ): Promise<
+    | { disconnect: true }
+    | { connect: { id: string } }
+  > {
+    const id = await this.parseManagerId(value);
+    if (!id) {
+      return { disconnect: true };
+    }
+    return { connect: { id } };
+  }
+
   private parseContactType(value: string | undefined): ContactLogType {
     const trimmed = value?.trim() ?? '';
     if (!isContactLogType(trimmed)) {
@@ -344,6 +548,7 @@ export class ClientsService {
     row: Client,
     contactLogs?: Array<ContactLog & { author: User }>,
     occupancyRecords?: Array<OccupancyRecord & { property: Property }>,
+    options: ClientDtoOptions = {},
   ): ClientDto {
     const dto: ClientDto = {
       id: row.id,
@@ -352,9 +557,19 @@ export class ClientsService {
       email: row.email,
       phone: row.phone,
       status: isClientStatus(row.status) ? row.status : 'Lead',
+      address: row.address,
+      city: row.city,
+      country: row.country,
+      companyName: row.companyName,
+      jobTitle: row.jobTitle,
+      website: row.website,
+      assignedManagerUserId: row.assignedManagerUserId,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
+    if (!options.omitNotes) {
+      dto.notes = row.notes;
+    }
     if (contactLogs) {
       dto.contactLogs = contactLogs.map((log) => this.toContactLogDto(log));
     }

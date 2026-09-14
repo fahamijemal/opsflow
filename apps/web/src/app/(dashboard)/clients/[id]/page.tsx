@@ -7,6 +7,7 @@ import type {
   ContactLogDto,
   ContactLogType,
   DocumentDto,
+  ServiceRequestDto,
 } from '@opsflow/shared';
 import { API_PATHS, CONTACT_LOG_TYPES } from '@opsflow/shared';
 import { useState, type FormEvent } from 'react';
@@ -17,6 +18,7 @@ import { getAccessToken } from '@/lib/auth-token';
 import { CommentThread } from '@/components/comment-thread';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SlaBadge } from '@/components/ui/SlaBadge';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { TabGroup } from '@/components/ui/TabGroup';
 import { documentsUploadHref } from '@/app/(dashboard)/documents/document-link';
@@ -49,6 +51,8 @@ export default function ClientDetailPage() {
     meQuery.data?.permissions.includes('comments:read') ?? false;
   const canWriteComments =
     meQuery.data?.permissions.includes('comments:write') ?? false;
+  const canReadRequests =
+    meQuery.data?.permissions.includes('service-requests:read') ?? false;
 
   const clientQuery = useQuery({
     queryKey: ['clients', id],
@@ -70,6 +74,15 @@ export default function ClientDetailPage() {
         `${API_PATHS.documents}?${q.toString()}`,
       );
     },
+  });
+
+  const requestsQuery = useQuery({
+    queryKey: ['service-requests', { clientId: id }],
+    enabled: canReadRequests && !!id,
+    queryFn: () =>
+      apiFetch<{ data: ServiceRequestDto[] }>(
+        `${API_PATHS.serviceRequests}?clientId=${encodeURIComponent(id)}`,
+      ),
   });
 
   const createMutation = useMutation({
@@ -115,6 +128,7 @@ export default function ClientDetailPage() {
   const logs = client?.contactLogs ?? [];
   const occupancy = client?.occupancyRecords ?? [];
   const linkedDocs = documentsQuery.data?.data ?? [];
+  const clientRequests = requestsQuery.data?.data ?? [];
 
   return (
     <div>
@@ -138,7 +152,7 @@ export default function ClientDetailPage() {
         <>
           <PageHeader
             title={client.name}
-            subtitle={`${client.type}${client.phone ? ` · ${client.phone}` : ''}`}
+            subtitle={`${client.type}${client.companyName ? ` · ${client.companyName}` : ''}${client.phone ? ` · ${client.phone}` : ''}`}
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={client.status} />
@@ -155,10 +169,60 @@ export default function ClientDetailPage() {
             }
           />
 
-          <p className="mb-6 text-sm text-opsflow-text-secondary">
+          <p className="mb-2 text-sm text-opsflow-text-secondary">
             {client.email}
             {client.phone ? ` · ${client.phone}` : ''}
+            {client.jobTitle ? ` · ${client.jobTitle}` : ''}
           </p>
+          <dl className="mb-6 grid gap-2 text-sm text-opsflow-text-secondary sm:grid-cols-2">
+            {client.address || client.city || client.country ? (
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-opsflow-text-muted">
+                  Address
+                </dt>
+                <dd className="m-0">
+                  {[client.address, client.city, client.country]
+                    .filter(Boolean)
+                    .join(', ')}
+                </dd>
+              </div>
+            ) : null}
+            {client.website ? (
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-opsflow-text-muted">
+                  Website
+                </dt>
+                <dd className="m-0">
+                  <a
+                    href={client.website}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-opsflow-sidebar-accent hover:underline"
+                  >
+                    {client.website}
+                  </a>
+                </dd>
+              </div>
+            ) : null}
+            {client.assignedManagerUserId ? (
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-opsflow-text-muted">
+                  Assigned manager
+                </dt>
+                <dd className="m-0 font-mono text-xs">
+                  {client.assignedManagerUserId}
+                </dd>
+              </div>
+            ) : null}
+            {client.notes ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-medium uppercase tracking-wide text-opsflow-text-muted">
+                  Staff notes
+                </dt>
+                <dd className="m-0 whitespace-pre-wrap">{client.notes}</dd>
+              </div>
+            ) : null}
+          </dl>
 
           <section className="opsflow-card mb-6">
             <h2 className="mb-4 text-base font-semibold">Linked properties</h2>
@@ -238,6 +302,59 @@ export default function ClientDetailPage() {
                       <div className="mt-1 text-sm text-opsflow-text-secondary">
                         {doc.category} · v{doc.version} ·{' '}
                         {new Date(doc.createdAt).toLocaleDateString()}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
+
+          {canReadRequests ? (
+            <section className="opsflow-card mb-6">
+              <h2 className="mb-4 text-base font-semibold">Service requests</h2>
+              {requestsQuery.isLoading ? (
+                <p className="text-sm text-opsflow-text-secondary">
+                  Loading service requests…
+                </p>
+              ) : null}
+              {!requestsQuery.isLoading && clientRequests.length === 0 ? (
+                <p className="text-sm text-opsflow-text-muted">
+                  No service requests for this client yet.
+                </p>
+              ) : null}
+              {clientRequests.length > 0 ? (
+                <ul className="m-0 list-none space-y-0 p-0">
+                  {clientRequests.map((req) => (
+                    <li
+                      key={req.id}
+                      className="flex flex-wrap items-center justify-between gap-3 border-b border-opsflow-border py-3 last:border-0"
+                    >
+                      <div>
+                        <Link
+                          href={`/service-requests/${req.id}`}
+                          className="font-medium hover:text-opsflow-sidebar-accent"
+                        >
+                          {req.title}
+                        </Link>
+                        <div className="mt-1 text-sm text-opsflow-text-secondary">
+                          {req.serviceName} · {req.progressPercent}%
+                          {req.currentStageName
+                            ? ` · ${req.currentStageName}`
+                            : ''}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={req.status} />
+                        <SlaBadge slaState={req.slaState} />
+                        {req.workflowInstanceId ? (
+                          <Link
+                            href={`/workflows/instances/${req.workflowInstanceId}`}
+                            className="text-xs text-opsflow-sidebar-accent hover:underline"
+                          >
+                            View workflow
+                          </Link>
+                        ) : null}
                       </div>
                     </li>
                   ))}

@@ -15,7 +15,7 @@ Client detail aggregates contact logs, linked properties (via occupancy), and li
 ## Out of scope
 
 - Creating occupancy from client page (do that on property detail)
-- Workflow links
+- ~~Workflow links~~ — superseded by [customer-007](./customer-007-staff-detail-requests.md) (ServiceRequests + workflows on detail)
 
 ## Actors & permissions
 

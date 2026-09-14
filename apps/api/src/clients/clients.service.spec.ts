@@ -17,6 +17,8 @@ const LOG_ID_2 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccd';
 const PROPERTY_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const OCC_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OCC_ID_2 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef';
+const MANAGER_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const BAD_MANAGER_ID = 'ffffffff-ffff-4fff-8fff-fffffffffffe';
 
 function errorPayload(err: unknown): { code?: string; message?: string } {
   assert.ok(err instanceof HttpException);
@@ -33,6 +35,14 @@ type ClientRow = {
   email: string;
   phone: string | null;
   status: string;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  companyName: string | null;
+  jobTitle: string | null;
+  notes: string | null;
+  website: string | null;
+  assignedManagerUserId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -98,6 +108,19 @@ function createService() {
 
   const prisma = {
     $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
+    user: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { id: string };
+        select?: { id: true };
+      }) => {
+        if (where.id === MANAGER_ID || where.id === USER_ID) {
+          return { id: where.id };
+        }
+        return null;
+      },
+    },
     client: {
       count: async ({ where }: { where: Where }) =>
         rows.filter((r) => matches(r, where)).length,
@@ -171,6 +194,14 @@ function createService() {
           email: string;
           phone: string | null;
           status: string;
+          address?: string | null;
+          city?: string | null;
+          country?: string | null;
+          companyName?: string | null;
+          jobTitle?: string | null;
+          notes?: string | null;
+          website?: string | null;
+          assignedManagerUserId?: string | null;
         };
       }) => {
         if (rows.some((r) => r.email === data.email)) {
@@ -188,6 +219,14 @@ function createService() {
           email: data.email,
           phone: data.phone,
           status: data.status,
+          address: data.address ?? null,
+          city: data.city ?? null,
+          country: data.country ?? null,
+          companyName: data.companyName ?? null,
+          jobTitle: data.jobTitle ?? null,
+          notes: data.notes ?? null,
+          website: data.website ?? null,
+          assignedManagerUserId: data.assignedManagerUserId ?? null,
           createdAt: now,
           updatedAt: now,
         };
@@ -203,7 +242,24 @@ function createService() {
       }) => {
         const row = rows.find((r) => r.id === where.id);
         if (!row) throw new Error('missing');
-        Object.assign(row, data, { updatedAt: new Date() });
+        const next = { ...data };
+        if (
+          next.assignedManager &&
+          typeof next.assignedManager === 'object' &&
+          next.assignedManager !== null
+        ) {
+          const rel = next.assignedManager as {
+            connect?: { id: string };
+            disconnect?: boolean;
+          };
+          if (rel.disconnect) {
+            row.assignedManagerUserId = null;
+          } else if (rel.connect?.id) {
+            row.assignedManagerUserId = rel.connect.id;
+          }
+          delete next.assignedManager;
+        }
+        Object.assign(row, next, { updatedAt: new Date() });
         return row;
       },
     },
@@ -416,6 +472,95 @@ describe('ClientsService', () => {
         }),
       (err: unknown) => errorPayload(err).code === 'VALIDATION_ERROR',
     );
+  });
+
+  it('creates/updates profile fields including assigned manager', async () => {
+    const { service } = createService();
+    const created = await service.create({
+      name: 'Acme',
+      type: 'organization',
+      email: 'a@b.co',
+      address: '12 Bole Rd',
+      city: 'Addis Ababa',
+      country: 'ET',
+      companyName: 'Acme PLC',
+      jobTitle: 'CTO',
+      website: 'https://acme.example',
+      notes: 'VIP',
+      assignedManagerUserId: MANAGER_ID,
+    });
+    assert.equal(created.address, '12 Bole Rd');
+    assert.equal(created.companyName, 'Acme PLC');
+    assert.equal(created.assignedManagerUserId, MANAGER_ID);
+    assert.equal(created.notes, 'VIP');
+
+    const updated = await service.update(created.id, {
+      city: 'Adama',
+      assignedManagerUserId: null,
+    });
+    assert.equal(updated.city, 'Adama');
+    assert.equal(updated.assignedManagerUserId, null);
+  });
+
+  it('rejects invalid assignedManagerUserId with VALIDATION_ERROR', async () => {
+    const { service } = createService();
+    await assert.rejects(
+      () =>
+        service.create({
+          name: 'Acme',
+          type: 'organization',
+          email: 'a@b.co',
+          assignedManagerUserId: BAD_MANAGER_ID,
+        }),
+      (err: unknown) => {
+        assert.ok(err instanceof BadRequestException);
+        return errorPayload(err).code === 'VALIDATION_ERROR';
+      },
+    );
+  });
+
+  it('self-update allows contact fields and rejects manager / omits notes', async () => {
+    const { service } = createService();
+    const created = await service.create({
+      name: 'Acme',
+      type: 'organization',
+      email: 'a@b.co',
+      notes: 'staff only',
+      assignedManagerUserId: MANAGER_ID,
+    });
+
+    const self = await service.update(
+      created.id,
+      {
+        phone: '+251911',
+        companyName: 'Acme Self',
+        jobTitle: 'Owner',
+        address: 'New addr',
+        city: 'AA',
+        country: 'ET',
+        website: 'https://self.example',
+      },
+      { selfUpdate: true },
+    );
+    assert.equal(self.phone, '+251911');
+    assert.equal(self.companyName, 'Acme Self');
+    assert.equal(self.assignedManagerUserId, MANAGER_ID);
+    assert.equal(self.notes, undefined);
+
+    await assert.rejects(
+      () =>
+        service.update(
+          created.id,
+          { assignedManagerUserId: USER_ID },
+          { selfUpdate: true },
+        ),
+      (err: unknown) => errorPayload(err).code === 'VALIDATION_ERROR',
+    );
+
+    const staffRead = await service.getById(created.id);
+    assert.equal(staffRead.notes, 'staff only');
+    const selfRead = await service.getById(created.id, { omitNotes: true });
+    assert.equal(selfRead.notes, undefined);
   });
 
   it('getById embeds occupancy with property fields newest start first', async () => {

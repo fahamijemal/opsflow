@@ -25,6 +25,14 @@ type FormState = {
   email: string;
   phone: string;
   status: ClientStatus;
+  address: string;
+  city: string;
+  country: string;
+  companyName: string;
+  jobTitle: string;
+  notes: string;
+  website: string;
+  assignedManagerUserId: string;
 };
 
 const emptyForm: FormState = {
@@ -33,6 +41,14 @@ const emptyForm: FormState = {
   email: '',
   phone: '',
   status: 'Lead',
+  address: '',
+  city: '',
+  country: '',
+  companyName: '',
+  jobTitle: '',
+  notes: '',
+  website: '',
+  assignedManagerUserId: '',
 };
 
 export default function ClientsPage() {
@@ -90,6 +106,14 @@ export default function ClientsPage() {
         email: form.email.trim(),
         phone: form.phone.trim() || null,
         status: form.status,
+        address: form.address.trim() || null,
+        city: form.city.trim() || null,
+        country: form.country.trim() || null,
+        companyName: form.companyName.trim() || null,
+        jobTitle: form.jobTitle.trim() || null,
+        notes: form.notes.trim() || null,
+        website: form.website.trim() || null,
+        assignedManagerUserId: form.assignedManagerUserId.trim() || null,
       };
       if (editingId) {
         return apiFetch<ClientDto>(API_PATHS.client(editingId), {
@@ -149,6 +173,14 @@ export default function ClientsPage() {
       email: row.email,
       phone: row.phone ?? '',
       status: row.status,
+      address: row.address ?? '',
+      city: row.city ?? '',
+      country: row.country ?? '',
+      companyName: row.companyName ?? '',
+      jobTitle: row.jobTitle ?? '',
+      notes: row.notes ?? '',
+      website: row.website ?? '',
+      assignedManagerUserId: row.assignedManagerUserId ?? '',
     });
     setFormError(null);
     setShowForm(true);
@@ -242,6 +274,92 @@ export default function ClientsPage() {
                 className="opsflow-input"
                 value={form.phone}
                 onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Company name
+              <input
+                className="opsflow-input"
+                value={form.companyName}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, companyName: e.target.value }))
+                }
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Job title
+              <input
+                className="opsflow-input"
+                value={form.jobTitle}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, jobTitle: e.target.value }))
+                }
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Address
+              <input
+                className="opsflow-input"
+                value={form.address}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, address: e.target.value }))
+                }
+              />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm font-medium">
+                City
+                <input
+                  className="opsflow-input"
+                  value={form.city}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, city: e.target.value }))
+                  }
+                />
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Country
+                <input
+                  className="opsflow-input"
+                  value={form.country}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, country: e.target.value }))
+                  }
+                />
+              </label>
+            </div>
+            <label className="grid gap-1 text-sm font-medium">
+              Website
+              <input
+                className="opsflow-input"
+                value={form.website}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, website: e.target.value }))
+                }
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Assigned manager user ID
+              <input
+                className="opsflow-input"
+                value={form.assignedManagerUserId}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    assignedManagerUserId: e.target.value,
+                  }))
+                }
+                placeholder="UUID (optional)"
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Staff notes
+              <textarea
+                className="opsflow-input min-h-[80px]"
+                value={form.notes}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, notes: e.target.value }))
+                }
               />
             </label>
             <label className="grid gap-1 text-sm font-medium">
