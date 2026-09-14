@@ -13,4 +13,7 @@ export function setAccessToken(token: string): void {
 
 export function clearAccessToken(): void {
   window.localStorage.removeItem(TOKEN_KEY);
+  if (typeof document !== 'undefined') {
+    document.cookie = 'opsflow_role=; path=/; Max-Age=0; SameSite=Lax';
+  }
 }

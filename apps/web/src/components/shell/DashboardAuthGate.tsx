@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppShell } from '@/components/shell/AppShell';
 import { apiFetch } from '@/lib/api';
 import { clearAccessToken, getAccessToken } from '@/lib/auth-token';
+import { setRoleHint } from '@/lib/post-auth-home';
 
 export function DashboardAuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -36,10 +37,26 @@ export function DashboardAuthGate({ children }: { children: ReactNode }) {
     }
   }, [meQuery.isError, router]);
 
+  useEffect(() => {
+    if (!meQuery.data) return;
+    setRoleHint(meQuery.data.roleCode);
+    if (meQuery.data.roleCode === 'client') {
+      router.replace('/portal');
+    }
+  }, [meQuery.data, router]);
+
   if (hasToken !== true || meQuery.isLoading || !meQuery.data) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-opsflow-page-bg text-opsflow-text-secondary">
         Loading…
+      </div>
+    );
+  }
+
+  if (meQuery.data.roleCode === 'client') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-opsflow-page-bg text-opsflow-text-secondary">
+        Redirecting…
       </div>
     );
   }

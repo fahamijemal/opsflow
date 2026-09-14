@@ -13,6 +13,7 @@ import {
   getAccessToken,
   setAccessToken,
 } from '@/lib/auth-token';
+import { homePathForRole, setRoleHint } from '@/lib/post-auth-home';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,10 +35,11 @@ export default function LoginPage() {
   });
 
   useEffect(() => {
-    if (meQuery.isSuccess) {
-      router.replace('/dashboard');
+    if (meQuery.isSuccess && meQuery.data) {
+      setRoleHint(meQuery.data.roleCode);
+      router.replace(homePathForRole(meQuery.data.roleCode));
     }
-  }, [meQuery.isSuccess, router]);
+  }, [meQuery.isSuccess, meQuery.data, router]);
 
   const loginMutation = useMutation({
     mutationFn: async () => {
@@ -61,7 +63,9 @@ export default function LoginPage() {
       setAccessToken(accessToken);
       setHasToken(true);
       await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
-      router.replace('/dashboard');
+      const me = await apiFetch<AuthUserDto>(API_PATHS.authMe);
+      setRoleHint(me.roleCode);
+      router.replace(homePathForRole(me.roleCode));
     },
     onError: (err: unknown) => {
       if (err instanceof ApiError) {
@@ -178,7 +182,13 @@ export default function LoginPage() {
         ) : null}
 
         <div className="mt-6 border-t border-opsflow-border pt-4 text-center text-sm text-opsflow-text-muted">
-          Accounts are created by your administrator.
+          Client?{' '}
+          <Link
+            href="/register"
+            className="text-opsflow-sidebar-accent hover:underline"
+          >
+            Create a client account
+          </Link>
         </div>
       </div>
     </main>
