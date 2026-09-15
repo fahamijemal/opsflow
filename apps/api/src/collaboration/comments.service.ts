@@ -25,6 +25,7 @@ const VIEW_PERMISSION: Record<LinkedEntityType, PermissionCode> = {
   Client: 'clients:read',
   Document: 'documents:read',
   WorkflowInstance: 'workflows:read',
+  ServiceRequest: 'service-requests:read',
 };
 
 function validationError(message: string): never {
@@ -133,7 +134,7 @@ export class CommentsService {
     const entityId = (idRaw ?? '').trim();
     if (!isLinkedEntityType(entityType)) {
       validationError(
-        'entityType must be Property, Client, Document, or WorkflowInstance',
+        'entityType must be Property, Client, Document, WorkflowInstance, or ServiceRequest',
       );
     }
     if (!UUID_RE.test(entityId)) {
@@ -169,6 +170,18 @@ export class CommentsService {
       if (!row) {
         throw new NotFoundException({
           error: { code: 'ENTITY_NOT_FOUND', message: 'Document not found' },
+        });
+      }
+      return;
+    }
+    if (type === 'ServiceRequest') {
+      const row = await this.prisma.serviceRequest.findUnique({ where: { id } });
+      if (!row) {
+        throw new NotFoundException({
+          error: {
+            code: 'ENTITY_NOT_FOUND',
+            message: 'Service request not found',
+          },
         });
       }
       return;

@@ -13,9 +13,10 @@
 |---|---|
 | Must | Comment threads attachable to any entity (Property, Client, Document, Workflow instance) via the shared polymorphic reference pattern |
 | Must | Real-time delivery of new comments to all users currently viewing that entity within 2 seconds, without a page refresh |
-| Must | In-app notification bell showing unread mentions and workflow-stage assignments |
+| Must | In-app notification bell showing unread mentions, workflow-stage assignments, service-request comments, and SLA alerts |
 | Should | Basic online-presence indicator (who else is currently viewing this record) |
 | Must | Built using WebSockets (Socket.IO) or Server-Sent Events — no polling-based simulated real-time delivery is acceptable |
+| Must | Portal/request notification triggers (stage, RequestComment, SLA) — in-app only |
 
 ## Data model (key entities)
 
@@ -68,6 +69,7 @@
 | collab-002 | WebSocket comment broadcast | implemented |
 | collab-003 | In-app notifications | implemented |
 | collab-004 | Presence indicator | implemented |
+| collab-005 | Request/workflow/SLA notification triggers | implemented — [spec](./collab-005-request-workflow-triggers.md) · [plan](./collab-005-request-workflow-triggers-plan.md) · [tasks](./collab-005-request-workflow-triggers-tasks.md) |
 
 ## How to add a feature
 
