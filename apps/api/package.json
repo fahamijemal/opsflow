@@ -8,7 +8,7 @@
     "start": "node --env-file=.env dist/main.js",
     "start:prod": "node dist/main.js",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import tsx --test src/analytics/analytics.service.spec.ts src/collaboration/comments.service.spec.ts src/documents/documents.service.spec.ts src/executive/executive.service.spec.ts src/foundation/auth/auth.service.spec.ts src/foundation/auth/permissions.guard.spec.ts src/foundation/auth/permissions.service.spec.ts src/users/users.service.spec.ts src/properties/properties.service.spec.ts src/clients/clients.service.spec.ts src/notifications/notifications.service.spec.ts src/workflows/workflows.service.spec.ts",
+    "test": "node --import tsx --test src/analytics/analytics.service.spec.ts src/collaboration/comments.service.spec.ts src/documents/documents.service.spec.ts src/executive/executive.service.spec.ts src/foundation/auth/auth.service.spec.ts src/foundation/auth/permissions.guard.spec.ts src/foundation/auth/permissions.service.spec.ts src/users/users.service.spec.ts src/properties/properties.service.spec.ts src/clients/clients.service.spec.ts src/notifications/notifications.service.spec.ts src/workflows/workflows.service.spec.ts src/workflows/workflows.enhanced.spec.ts src/services/service-requests.service.spec.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:migrate:dev": "prisma migrate dev",
