@@ -12,12 +12,31 @@ export type PaginatedMeta = {
   total: number;
 };
 
-export const ROLE_CODES = ['admin', 'manager', 'staff'] as const;
+export const ROLE_CODES = ['admin', 'manager', 'staff', 'client'] as const;
 
 export type RoleCode = (typeof ROLE_CODES)[number];
 
 export function isRoleCode(value: string | null | undefined): value is RoleCode {
   return !!value && (ROLE_CODES as readonly string[]).includes(value);
+}
+
+/** Roles assignable via staff user admin UI (excludes portal `client`). */
+export const STAFF_ASSIGNABLE_ROLE_CODES = [
+  'admin',
+  'manager',
+  'staff',
+] as const;
+
+export type StaffAssignableRoleCode =
+  (typeof STAFF_ASSIGNABLE_ROLE_CODES)[number];
+
+export function isStaffAssignableRoleCode(
+  value: string | null | undefined,
+): value is StaffAssignableRoleCode {
+  return (
+    !!value &&
+    (STAFF_ASSIGNABLE_ROLE_CODES as readonly string[]).includes(value)
+  );
 }
 
 export const USER_STATUSES = ['active', 'inactive', 'invited'] as const;
@@ -57,6 +76,13 @@ export type PermissionCode =
   | 'clients:read'
   | 'clients:write'
   | 'clients:contact:write'
+  | 'clients:self:read'
+  | 'clients:self:write'
+  | 'services:read'
+  | 'services:write'
+  | 'service-requests:read'
+  | 'service-requests:write'
+  | 'service-requests:comment'
   | 'notifications:read'
   | 'workflows:read'
   | 'workflows:templates:write'
@@ -73,6 +99,7 @@ export const LINKED_ENTITY_TYPES = [
   'Client',
   'Document',
   'WorkflowInstance',
+  'ServiceRequest',
 ] as const;
 
 export type LinkedEntityType = (typeof LINKED_ENTITY_TYPES)[number];
@@ -88,6 +115,7 @@ export const DOCUMENT_LINK_ENTITY_TYPES = [
   'Property',
   'Client',
   'WorkflowInstance',
+  'ServiceRequest',
 ] as const;
 
 export type DocumentLinkEntityType =
@@ -115,6 +143,7 @@ export const WORKFLOW_LINK_ENTITY_TYPES = [
   'Property',
   'Client',
   'Document',
+  'ServiceRequest',
 ] as const;
 
 export type WorkflowLinkEntityType =
@@ -130,6 +159,7 @@ export const WORKFLOW_INSTANCE_STATUSES = [
   'InProgress',
   'Approved',
   'Rejected',
+  'Cancelled',
 ] as const;
 
 export type WorkflowInstanceStatus =
@@ -144,7 +174,7 @@ export function isWorkflowInstanceStatus(
   );
 }
 
-export const WORKFLOW_STAGE_ASSIGNEE_TYPES = ['role', 'user'] as const;
+export const WORKFLOW_STAGE_ASSIGNEE_TYPES = ['role', 'user', 'client'] as const;
 
 export type WorkflowStageAssigneeType =
   (typeof WORKFLOW_STAGE_ASSIGNEE_TYPES)[number];
@@ -155,6 +185,9 @@ export type WorkflowStageDef = {
   assigneeType: WorkflowStageAssigneeType;
   assigneeRole: RoleCode | null;
   assigneeUserId: string | null;
+  dueInDays?: number | null;
+  commentRequired?: boolean;
+  escalateToRole?: string | null;
 };
 
 export type WorkflowTemplateDto = {
@@ -173,9 +206,17 @@ export type WorkflowTransitionDto = {
   actorId: string;
   actorName: string;
   comment: string | null;
-  action: 'start' | 'advance' | 'reject';
+  action: 'start' | 'advance' | 'reject' | 'reassign' | 'cancel';
   createdAt: string;
 };
+
+export const SLA_STATES = ['onTrack', 'dueSoon', 'breached'] as const;
+
+export type SlaState = (typeof SLA_STATES)[number];
+
+export function isSlaState(value: string | null | undefined): value is SlaState {
+  return !!value && (SLA_STATES as readonly string[]).includes(value);
+}
 
 export type WorkflowInstanceDto = {
   id: string;
@@ -186,12 +227,27 @@ export type WorkflowInstanceDto = {
   currentStage: string;
   status: WorkflowInstanceStatus;
   stages: WorkflowStageDef[];
+  progressPercent?: number;
+  stageEnteredAt?: string | null;
+  /** workflow-009 — read-side SLA state for the current stage. */
+  slaState?: SlaState;
+  currentStageDueAt?: string | null;
+  currentStageName?: string | null;
+  /** workflow-006 — current-stage assignee override (null = template default). */
+  assigneeOverrideUserId?: string | null;
+  assigneeOverrideRole?: RoleCode | null;
   createdAt: string;
   updatedAt: string;
   transitions?: WorkflowTransitionDto[];
 };
 
-export const NOTIFICATION_TYPES = ['workflow_stage_assignment'] as const;
+export const NOTIFICATION_TYPES = [
+  'workflow_stage_assignment',
+  'workflow_stage_change',
+  'service_request_comment',
+  'sla_due_soon',
+  'sla_breached',
+] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -630,6 +686,7 @@ export type ClientOccupancyDto = {
   createdAt: string;
 };
 
+/** Staff CRM notes — omitted on portal self DTO (customer-005). */
 export type ClientDto = {
   id: string;
   name: string;
@@ -637,11 +694,22 @@ export type ClientDto = {
   email: string;
   phone: string | null;
   status: ClientStatus;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  companyName: string | null;
+  jobTitle: string | null;
+  notes?: string | null;
+  website: string | null;
+  assignedManagerUserId: string | null;
   createdAt: string;
   updatedAt: string;
   contactLogs?: ContactLogDto[];
   occupancyRecords?: ClientOccupancyDto[];
 };
+
+/** Portal self read/write shape — never includes staff `notes`. */
+export type ClientSelfDto = Omit<ClientDto, 'notes'>;
 
 export type CreateClientRequest = {
   name: string;
@@ -649,6 +717,14 @@ export type CreateClientRequest = {
   email: string;
   phone?: string | null;
   status?: ClientStatus;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  companyName?: string | null;
+  jobTitle?: string | null;
+  notes?: string | null;
+  website?: string | null;
+  assignedManagerUserId?: string | null;
 };
 
 export type UpdateClientRequest = {
@@ -657,6 +733,25 @@ export type UpdateClientRequest = {
   email?: string;
   phone?: string | null;
   status?: ClientStatus;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  companyName?: string | null;
+  jobTitle?: string | null;
+  notes?: string | null;
+  website?: string | null;
+  assignedManagerUserId?: string | null;
+};
+
+/** Fields a portal client may PATCH on self (customer-005). */
+export type UpdateClientSelfRequest = {
+  phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  country?: string | null;
+  companyName?: string | null;
+  jobTitle?: string | null;
+  website?: string | null;
 };
 
 export type AuthUserDto = {
@@ -667,6 +762,7 @@ export type AuthUserDto = {
   phone: string | null;
   department: string | null;
   roleCode: RoleCode | null;
+  clientId: string | null;
   status: UserStatus;
   permissions: PermissionCode[];
   isPlatformAdmin: boolean;
@@ -694,6 +790,7 @@ export type AuditAction =
   | 'user.invited'
   | 'user.invite_resent'
   | 'user.activated'
+  | 'user.client_registered'
   | 'user.password_changed'
   | 'user.password_reset_requested'
   | 'user.password_reset'
@@ -744,7 +841,25 @@ export type CreateUserRequest = {
   displayName?: string;
   phone?: string | null;
   department?: string | null;
-  roleCode?: RoleCode | null;
+  roleCode?: StaffAssignableRoleCode | null;
+};
+
+export type ClientRegisterRequest = {
+  email: string;
+  password: string;
+  displayName: string;
+  phone?: string | null;
+  companyName?: string | null;
+  type?: 'individual' | 'organization';
+};
+
+export type ClientRegisterResponse = {
+  id: string;
+  email: string;
+  displayName: string;
+  clientId: string;
+  emailSent: boolean;
+  activateUrl?: string;
 };
 
 export type UpdateUserRequest = {
@@ -756,7 +871,7 @@ export type UpdateUserRequest = {
 };
 
 export type UpdateUserRoleRequest = {
-  roleCode: RoleCode;
+  roleCode: StaffAssignableRoleCode;
 };
 
 export type UpdateUserStatusRequest = {
@@ -767,7 +882,7 @@ export type InviteUserRequest = {
   email: string;
   name?: string;
   displayName?: string;
-  roleCode: RoleCode;
+  roleCode: StaffAssignableRoleCode;
   phone?: string | null;
   department?: string | null;
 };
@@ -841,6 +956,7 @@ function appendQuery(
 export const API_PATHS = {
   authLogin: '/api/v1/auth/login',
   authMe: '/api/v1/auth/me',
+  authClientRegister: '/api/v1/auth/client/register',
   authActivate: '/api/v1/auth/activate',
   authActivatePreview: (token: string) =>
     `/api/v1/auth/activate?token=${encodeURIComponent(token)}`,
@@ -933,7 +1049,97 @@ export const API_PATHS = {
   executiveNotes: '/api/v1/executive/notes',
   executiveNotesForEntity: (entityType: LinkedEntityType, entityId: string) =>
     `/api/v1/executive/notes?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`,
+  services: '/api/v1/services',
+  service: (id: string) => `/api/v1/services/${id}`,
+  serviceRequests: '/api/v1/service-requests',
+  serviceRequest: (id: string) => `/api/v1/service-requests/${id}`,
+  serviceRequestComments: (id: string) =>
+    `/api/v1/service-requests/${id}/comments`,
+  workflowInstanceReassign: (id: string) =>
+    `/api/v1/workflows/instances/${id}/reassign`,
+  workflowInstanceCancel: (id: string) =>
+    `/api/v1/workflows/instances/${id}/cancel`,
 } as const;
 
 /** Max upload size for documents/files (10 MiB). */
 export const FILE_MAX_BYTES = 10 * 1024 * 1024;
+
+// --- Module 9 — Service Catalog & Requests ---
+
+export const SERVICE_STATUSES = ['Draft', 'Published', 'Retired'] as const;
+export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
+export function isServiceStatus(v: string | null | undefined): v is ServiceStatus {
+  return !!v && (SERVICE_STATUSES as readonly string[]).includes(v);
+}
+
+export const SERVICE_CATEGORIES = [
+  'Software Development',
+  'Cloud & DevOps',
+  'AI Solutions',
+  'Cybersecurity',
+  'IT Consulting',
+  'Other',
+] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+export function isServiceCategory(v: string | null | undefined): v is ServiceCategory {
+  return !!v && (SERVICE_CATEGORIES as readonly string[]).includes(v);
+}
+
+export type ServiceDto = {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string;
+  status: ServiceStatus;
+  defaultWorkflowTemplateId: string | null;
+  estimatedDurationDays: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const SERVICE_REQUEST_STATUSES = [
+  'Submitted',
+  'InReview',
+  'InDelivery',
+  'Completed',
+  'Cancelled',
+] as const;
+export type ServiceRequestStatus = (typeof SERVICE_REQUEST_STATUSES)[number];
+export function isServiceRequestStatus(v: string | null | undefined): v is ServiceRequestStatus {
+  return !!v && (SERVICE_REQUEST_STATUSES as readonly string[]).includes(v);
+}
+
+export type ServiceRequestDto = {
+  id: string;
+  serviceId: string;
+  serviceName: string;
+  clientId: string;
+  clientName: string;
+  title: string;
+  description: string | null;
+  budgetNote: string | null;
+  expectedTimelineNote: string | null;
+  status: ServiceRequestStatus;
+  assignedStaffUserId: string | null;
+  assignedStaffName: string | null;
+  workflowInstanceId: string | null;
+  /** workflow-007 — delivery progress (0–100). */
+  progressPercent: number;
+  /** workflow-007 — current / next stage (null when no workflow). */
+  currentStage: string | null;
+  currentStageName: string | null;
+  nextStageName: string | null;
+  /** workflow-009 — read-side SLA state for the current stage. */
+  slaState: SlaState;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RequestCommentDto = {
+  id: string;
+  serviceRequestId: string;
+  authorUserId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+};

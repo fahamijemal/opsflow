@@ -10,6 +10,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PropertiesModule } from './properties/properties.module';
 import { WorkflowsModule } from './workflows/workflows.module';
+import { ServicesModule } from './services/services.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { WorkflowsModule } from './workflows/workflows.module';
     CollaborationModule,
     AnalyticsModule,
     ExecutiveModule,
+    ServicesModule,
   ],
   controllers: [HealthController],
 })

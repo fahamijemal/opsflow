@@ -18,11 +18,14 @@ model User {
   phone           String?
   department      String?
   role            String?
+  clientId        String?  @unique @map("client_id") @db.Uuid
   status          String   @default("active")
   isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  client           Client?  @relation("ClientPortalUser", fields: [clientId], references: [id])
+  managedClients   Client[] @relation("ClientAssignedManager")
   auditEvents      AuditEvent[]
   fileObjects      FileObject[]
   documents        Document[]        @relation("DocumentUploader")
@@ -38,6 +41,9 @@ model User {
   invitesCreated      UserInvite[]       @relation("InviteCreator")
   passwordResets      PasswordReset[]
   reportSnapshots     ReportSnapshot[] @relation("ReportSnapshotGenerator")
+  assignedServiceRequests ServiceRequest[] @relation("ServiceRequestAssignee")
+  createdServiceRequests  ServiceRequest[] @relation("ServiceRequestCreator")
+  requestComments         RequestComment[]   @relation("RequestCommentAuthor")
 
   @@index([role])
   @@index([status])
@@ -235,21 +241,33 @@ model OccupancyRecord {
 // --- Module 2 — Customer / Client Management ---
 
 model Client {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  type      String
-  email     String   @unique
-  phone     String?
-  status    String   @default("Lead")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                     String   @id @default(uuid()) @db.Uuid
+  name                   String
+  type                   String
+  email                  String   @unique
+  phone                  String?
+  status                 String   @default("Lead")
+  address                String?
+  city                   String?
+  country                String?
+  companyName            String?  @map("company_name")
+  jobTitle               String?  @map("job_title")
+  notes                  String?
+  website                String?
+  assignedManagerUserId  String?  @map("assigned_manager_user_id") @db.Uuid
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  contactLogs       ContactLog[]
+  portalUser       User?            @relation("ClientPortalUser")
+  assignedManager  User?            @relation("ClientAssignedManager", fields: [assignedManagerUserId], references: [id])
+  contactLogs      ContactLog[]
   occupancyRecords OccupancyRecord[]
+  serviceRequests  ServiceRequest[]
 
   @@index([createdAt(sort: Desc)])
   @@index([status])
   @@index([name])
+  @@index([assignedManagerUserId])
   @@map("clients")
 }
 
@@ -315,23 +333,28 @@ model WorkflowTemplate {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   instances WorkflowInstance[]
+  services  Service[]           @relation("ServiceDefaultTemplate")
 
   @@index([createdAt(sort: Desc)])
   @@map("workflow_templates")
 }
 
 model WorkflowInstance {
-  id               String   @id @default(uuid()) @db.Uuid
-  templateId       String   @map("template_id") @db.Uuid
-  linkedEntityType String   @map("linked_entity_type")
-  linkedEntityId   String   @map("linked_entity_id") @db.Uuid
-  currentStage     String   @map("current_stage")
-  status           String   @default("InProgress")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String    @id @default(uuid()) @db.Uuid
+  templateId       String    @map("template_id") @db.Uuid
+  linkedEntityType String    @map("linked_entity_type")
+  linkedEntityId   String    @map("linked_entity_id") @db.Uuid
+  currentStage     String    @map("current_stage")
+  status           String    @default("InProgress")
+  stageEnteredAt   DateTime? @map("stage_entered_at") @db.Timestamptz(6)
+  assigneeOverrideUserId String? @map("assignee_override_user_id") @db.Uuid
+  assigneeOverrideRole   String? @map("assignee_override_role")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  template    WorkflowTemplate     @relation(fields: [templateId], references: [id])
-  transitions WorkflowTransition[]
+  template         WorkflowTemplate     @relation(fields: [templateId], references: [id])
+  transitions      WorkflowTransition[]
+  serviceRequests  ServiceRequest[]  @relation("ServiceRequestWorkflow")
 
   @@index([createdAt(sort: Desc)])
   @@index([status])
@@ -354,6 +377,72 @@ model WorkflowTransition {
 
   @@index([workflowInstanceId, createdAt(sort: Asc)])
   @@map("workflow_transitions")
+}
+
+// --- Module 9 — Service Catalog & Requests ---
+
+model Service {
+  id                         String   @id @default(uuid()) @db.Uuid
+  name                       String
+  description                String?
+  category                   String
+  status                     String   @default("Draft")
+  defaultWorkflowTemplateId  String?  @map("default_workflow_template_id") @db.Uuid
+  estimatedDurationDays      Int?     @map("estimated_duration_days")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  defaultWorkflowTemplate WorkflowTemplate? @relation("ServiceDefaultTemplate", fields: [defaultWorkflowTemplateId], references: [id])
+  serviceRequests         ServiceRequest[]
+
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+  @@map("services")
+}
+
+model ServiceRequest {
+  id                   String   @id @default(uuid()) @db.Uuid
+  clientId             String   @map("client_id") @db.Uuid
+  serviceId            String   @map("service_id") @db.Uuid
+  title                String
+  description          String?
+  budgetNote           String?  @map("budget_note")
+  expectedTimelineNote String?  @map("expected_timeline_note")
+  status               String   @default("Submitted")
+  workflowInstanceId   String?  @map("workflow_instance_id") @db.Uuid
+  assignedStaffUserId  String?  @map("assigned_staff_user_id") @db.Uuid
+  createdByUserId      String   @map("created_by_user_id") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  client           Client           @relation(fields: [clientId], references: [id])
+  service          Service          @relation(fields: [serviceId], references: [id])
+  workflowInstance WorkflowInstance? @relation("ServiceRequestWorkflow", fields: [workflowInstanceId], references: [id])
+  assignedStaff    User?            @relation("ServiceRequestAssignee", fields: [assignedStaffUserId], references: [id])
+  createdBy        User             @relation("ServiceRequestCreator", fields: [createdByUserId], references: [id])
+  comments         RequestComment[]
+
+  @@index([clientId])
+  @@index([serviceId])
+  @@index([status])
+  @@index([assignedStaffUserId])
+  @@index([createdAt(sort: Desc)])
+  @@map("service_requests")
+}
+
+model RequestComment {
+  id               String   @id @default(uuid()) @db.Uuid
+  serviceRequestId String   @map("service_request_id") @db.Uuid
+  authorUserId     String   @map("author_user_id") @db.Uuid
+  body             String
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  serviceRequest ServiceRequest @relation(fields: [serviceRequestId], references: [id], onDelete: Cascade)
+  author         User           @relation("RequestCommentAuthor", fields: [authorUserId], references: [id])
+
+  @@index([serviceRequestId, createdAt(sort: Desc)])
+  @@map("request_comments")
 }
 
 // --- Module 7 — Executive Decision Support ---

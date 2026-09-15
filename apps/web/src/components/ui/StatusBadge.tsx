@@ -18,6 +18,14 @@ const STATUS_STYLES: Record<string, string> = {
   Rejected: 'bg-red-100 text-opsflow-danger',
   Attention: 'bg-amber-100 text-opsflow-warning',
   CURRENT: 'bg-opsflow-sidebar-accent text-white',
+  // Module 9 — Service catalog & requests
+  Draft: 'bg-gray-100 text-opsflow-text-secondary',
+  Published: 'bg-green-100 text-opsflow-success',
+  Retired: 'bg-gray-100 text-opsflow-text-muted',
+  Submitted: 'bg-blue-100 text-opsflow-info',
+  InReview: 'bg-amber-100 text-opsflow-warning',
+  InDelivery: 'bg-blue-100 text-opsflow-info',
+  Cancelled: 'bg-gray-100 text-opsflow-text-muted',
 };
 
 type Props = {
