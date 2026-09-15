@@ -64,7 +64,7 @@ export class WorkflowsInstancesController {
   ) {
     const data = await this.workflowsService.advance(
       id,
-      { userId: user.userId, roleCode: user.roleCode },
+      { userId: user.userId, roleCode: user.roleCode, clientId: user.clientId },
       body ?? {},
     );
     return { data };
@@ -80,7 +80,39 @@ export class WorkflowsInstancesController {
   ) {
     const data = await this.workflowsService.reject(
       id,
-      { userId: user.userId, roleCode: user.roleCode },
+      { userId: user.userId, roleCode: user.roleCode, clientId: user.clientId },
+      body ?? {},
+    );
+    return { data };
+  }
+
+  @Post(':id/reassign')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('workflows:instances:write')
+  async reassign(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { assigneeUserId?: string; assigneeRole?: string },
+  ) {
+    const data = await this.workflowsService.reassign(
+      id,
+      { userId: user.userId, roleCode: user.roleCode, clientId: user.clientId },
+      body ?? {},
+    );
+    return { data };
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('workflows:instances:write')
+  async cancel(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { comment?: string | null },
+  ) {
+    const data = await this.workflowsService.cancel(
+      id,
+      { userId: user.userId, roleCode: user.roleCode, clientId: user.clientId },
       body ?? {},
     );
     return { data };

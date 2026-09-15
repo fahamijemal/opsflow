@@ -13,12 +13,14 @@
 
 | Priority | Feature |
 |---|---|
-| Must | Define workflow templates with ordered stages (e.g. Submitted → Manager Review → Finance Review → Approved/Rejected) |
-| Must | Instantiate a workflow run from a template, attached to a Client, Property, or Document |
+| Must | Define workflow templates with ordered stages (e.g. Software Delivery seed) |
+| Must | Instantiate a workflow run from a template, attached to a Client, Property, Document, or **ServiceRequest** |
 | Must | Enforce valid state transitions only — a workflow cannot skip stages or move backward without explicit rejection |
-| Must | Assign each stage to a specific role or user; only that assignee can advance the stage |
+| Must | Assign each stage to a role, user, or **client** (portal); only that assignee can advance the stage |
+| Must | Enhanced stages: dueInDays / SLA visibility, commentRequired on advance |
+| Must | Reassign current stage; cancel instance |
 | Must | Full audit trail: every transition logged with actor, timestamp, and optional comment |
-| Must | Emit a stage-transition event consumed by Module 6 to trigger an in-app or email notification |
+| Must | Emit a stage-transition event consumed by Module 6 to trigger an in-app notification |
 
 ## Data model (key entities)
 
@@ -54,7 +56,7 @@
 
 - Module 8 (User & Access) — permission matrix check on advance
 - Module 6 (Collaboration) — notification on stage transition
-- Polymorphic links to Property, Client, Document
+- Polymorphic links to Property, Client, Document, Service, ServiceRequest
 
 ## Frontend
 
@@ -71,6 +73,11 @@
 | workflow-002 | Start / view instance | implemented |
 | workflow-003 | Advance / reject with audit | implemented |
 | workflow-004 | Module 6 notification emit | implemented |
+| workflow-005 | Enhanced stages (SLA, commentRequired, client assignee) | implemented — [spec](./workflow-005-enhanced-stages.md) · [plan](./workflow-005-enhanced-stages-plan.md) · [tasks](./workflow-005-enhanced-stages-tasks.md) |
+| workflow-006 | Reassign / cancel | implemented — [spec](./workflow-006-reassign-cancel.md) · [plan](./workflow-006-reassign-cancel-plan.md) · [tasks](./workflow-006-reassign-cancel-tasks.md) |
+| workflow-007 | ServiceRequest binding + progress % | implemented — [spec](./workflow-007-request-binding.md) · [plan](./workflow-007-request-binding-plan.md) · [tasks](./workflow-007-request-binding-tasks.md) |
+| workflow-008 | Delivery UI + Software Delivery seed | implemented — [spec](./workflow-008-delivery-ui.md) · [plan](./workflow-008-delivery-ui-plan.md) · [tasks](./workflow-008-delivery-ui-tasks.md) |
+| workflow-009 | SLA breach visibility (read-side) | implemented — [spec](./workflow-009-sla-breach-visibility.md) · [plan](./workflow-009-sla-breach-visibility-plan.md) · [tasks](./workflow-009-sla-breach-visibility-tasks.md) |
 
 ## How to add a feature
 
