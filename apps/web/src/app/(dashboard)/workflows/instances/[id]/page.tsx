@@ -11,6 +11,7 @@ import { getAccessToken } from '@/lib/auth-token';
 import { CommentThread } from '@/components/comment-thread';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SlaBadge } from '@/components/ui/SlaBadge';
 import { StageStepper } from '@/components/ui/StageStepper';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
@@ -22,6 +23,9 @@ export default function WorkflowInstancePage() {
   const [rejectStage, setRejectStage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [showReject, setShowReject] = useState(false);
+  const [showReassign, setShowReassign] = useState(false);
+  const [reassignUserId, setReassignUserId] = useState('');
+  const [reassignRole, setReassignRole] = useState('');
 
   const meQuery = useQuery({
     queryKey: ['auth', 'me'],
@@ -34,6 +38,8 @@ export default function WorkflowInstancePage() {
     meQuery.data?.permissions.includes('comments:read') ?? false;
   const canWriteComments =
     meQuery.data?.permissions.includes('comments:write') ?? false;
+  const canManage =
+    meQuery.data?.roleCode === 'admin' || meQuery.data?.roleCode === 'manager';
 
   const instanceQuery = useQuery({
     queryKey: ['workflow-instances', id],
@@ -80,6 +86,45 @@ export default function WorkflowInstancePage() {
     },
   });
 
+  const reassignMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<WorkflowInstanceDto>(API_PATHS.workflowInstanceReassign(id), {
+        method: 'POST',
+        body: JSON.stringify(
+          reassignUserId.trim()
+            ? { assigneeUserId: reassignUserId.trim() }
+            : { assigneeRole: reassignRole },
+        ),
+      }),
+    onSuccess: async () => {
+      setReassignUserId('');
+      setReassignRole('');
+      setShowReassign(false);
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: ['workflow-instances', id] });
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof ApiError ? err.message : 'Reassign failed');
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<WorkflowInstanceDto>(API_PATHS.workflowInstanceCancel(id), {
+        method: 'POST',
+        body: JSON.stringify({ comment: comment.trim() || null }),
+      }),
+    onSuccess: async () => {
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: ['workflow-instances', id] });
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof ApiError ? err.message : 'Cancel failed');
+    },
+  });
+
   if (!meQuery.data) {
     return <p className="text-opsflow-text-secondary">Loading…</p>;
   }
@@ -106,6 +151,8 @@ export default function WorkflowInstancePage() {
     inst?.stages.findIndex((s) => s.key === inst.currentStage) ?? -1;
   const priorStages =
     inst && stageIdx > 0 ? inst.stages.slice(0, stageIdx) : [];
+  const currentStage = stageIdx >= 0 ? inst!.stages[stageIdx]! : null;
+  const commentMissing = !!currentStage?.commentRequired && !comment.trim();
 
   return (
     <div>
@@ -142,10 +189,29 @@ export default function WorkflowInstancePage() {
                       Reject
                     </button>
                   ) : null}
+                  {canManage ? (
+                    <>
+                      <button
+                        type="button"
+                        className="opsflow-btn-outline"
+                        onClick={() => setShowReassign((v) => !v)}
+                      >
+                        Reassign
+                      </button>
+                      <button
+                        type="button"
+                        className="opsflow-btn-danger-outline"
+                        disabled={cancelMutation.isPending}
+                        onClick={() => cancelMutation.mutate()}
+                      >
+                        {cancelMutation.isPending ? 'Cancelling…' : 'Cancel'}
+                      </button>
+                    </>
+                  ) : null}
                   <button
                     type="button"
                     className="opsflow-btn-advance"
-                    disabled={advanceMutation.isPending}
+                    disabled={advanceMutation.isPending || commentMissing}
                     onClick={() => advanceMutation.mutate()}
                   >
                     {advanceMutation.isPending ? 'Advancing…' : 'Advance Stage'}
@@ -158,14 +224,73 @@ export default function WorkflowInstancePage() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <StatusBadge status={inst.status} />
             <span className="text-sm text-opsflow-text-secondary">
-              Current stage: <strong>{inst.currentStage}</strong>
+              Current stage:{' '}
+              <strong>{inst.currentStageName ?? inst.currentStage}</strong>
+            </span>
+            {inst.slaState ? <SlaBadge slaState={inst.slaState} /> : null}
+            {inst.currentStageDueAt ? (
+              <span className="text-xs text-opsflow-text-muted">
+                Due {new Date(inst.currentStageDueAt).toLocaleDateString()}
+              </span>
+            ) : null}
+            <span className="text-xs text-opsflow-text-muted">
+              Progress {inst.progressPercent ?? 0}%
             </span>
           </div>
+
+          {showReassign && canManage ? (
+            <section className="opsflow-card mb-6">
+              <h2 className="mb-3 text-base font-semibold">
+                Reassign current stage
+              </h2>
+              <div className="grid max-w-xl gap-3">
+                <label className="grid gap-1 text-sm font-medium">
+                  Assignee user id
+                  <input
+                    className="opsflow-input"
+                    value={reassignUserId}
+                    onChange={(e) => setReassignUserId(e.target.value)}
+                    placeholder="UUID of user (optional)"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm font-medium">
+                  or role
+                  <select
+                    className="opsflow-input"
+                    value={reassignRole}
+                    onChange={(e) => setReassignRole(e.target.value)}
+                    disabled={!!reassignUserId.trim()}
+                  >
+                    <option value="">Select a role…</option>
+                    <option value="staff">staff</option>
+                    <option value="manager">manager</option>
+                    <option value="admin">admin</option>
+                    <option value="client">client</option>
+                  </select>
+                </label>
+                <div>
+                  <button
+                    type="button"
+                    className="opsflow-btn-primary"
+                    disabled={
+                      reassignMutation.isPending ||
+                      (!reassignUserId.trim() && !reassignRole)
+                    }
+                    onClick={() => reassignMutation.mutate()}
+                  >
+                    {reassignMutation.isPending ? 'Saving…' : 'Reassign'}
+                  </button>
+                </div>
+              </div>
+            </section>
+          ) : null}
 
           <StageStepper
             stages={inst.stages}
             currentStageKey={inst.currentStage}
             status={inst.status}
+            slaState={inst.slaState}
+            currentStageDueAt={inst.currentStageDueAt}
           />
 
           {error ? (
@@ -178,7 +303,9 @@ export default function WorkflowInstancePage() {
             <section className="opsflow-card mb-6">
               <h2 className="mb-3 text-base font-semibold">Stage comment</h2>
               <label className="grid gap-1 text-sm font-medium">
-                Optional note for advance / reject
+                {currentStage?.commentRequired
+                  ? 'Comment required for this stage'
+                  : 'Optional note for advance / reject'}
                 <textarea
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
@@ -187,6 +314,11 @@ export default function WorkflowInstancePage() {
                   placeholder="Add a comment…"
                 />
               </label>
+              {commentMissing ? (
+                <p className="mt-2 text-sm text-opsflow-warning">
+                  Add a comment before advancing — this stage requires one.
+                </p>
+              ) : null}
               {showReject && priorStages.length > 0 ? (
                 <form
                   onSubmit={(e: FormEvent) => {
