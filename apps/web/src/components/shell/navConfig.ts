@@ -36,6 +36,20 @@ export const PRIMARY_NAV: NavItem[] = [
     match: '/documents',
   },
   {
+    label: 'Services',
+    href: '/services',
+    icon: '◈',
+    permission: 'services:read',
+    match: '/services',
+  },
+  {
+    label: 'Requests',
+    href: '/service-requests',
+    icon: '⇥',
+    permission: 'service-requests:read',
+    match: '/service-requests',
+  },
+  {
     label: 'Workflows',
     href: '/workflows',
     icon: '⇢',

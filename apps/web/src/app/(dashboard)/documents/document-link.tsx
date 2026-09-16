@@ -10,6 +10,7 @@ export function documentEntityHref(
   if (type === 'Property') return `/properties/${id}`;
   if (type === 'Client') return `/clients/${id}`;
   if (type === 'WorkflowInstance') return `/workflows/instances/${id}`;
+  if (type === 'ServiceRequest') return `/service-requests/${id}`;
   return null;
 }
 
