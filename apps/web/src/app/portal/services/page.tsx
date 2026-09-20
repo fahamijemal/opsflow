@@ -22,10 +22,10 @@ export default function PortalServicesPage() {
   const listQuery = useQuery({
     queryKey: ['services', { portal: true }],
     enabled: canRead,
-    queryFn: () => apiFetch<{ data: ServiceDto[] }>(API_PATHS.services),
+    queryFn: () => apiFetch<ServiceDto[]>(API_PATHS.services),
   });
 
-  const services = listQuery.data?.data ?? [];
+  const services = listQuery.data ?? [];
 
   return (
     <div>

@@ -49,7 +49,7 @@ export default function ServiceRequestQueuePage() {
       if (applied.slaState) params.set('slaState', applied.slaState);
       if (applied.assignedToMe) params.set('assignedTo', 'me');
       const qs = params.toString();
-      return apiFetch<{ data: ServiceRequestDto[] }>(
+      return apiFetch<ServiceRequestDto[]>(
         `${API_PATHS.serviceRequests}${qs ? `?${qs}` : ''}`,
       );
     },
@@ -71,7 +71,7 @@ export default function ServiceRequestQueuePage() {
     );
   }
 
-  const rows = listQuery.data?.data ?? [];
+  const rows = listQuery.data ?? [];
 
   return (
     <div>

@@ -83,7 +83,7 @@ export default function ServicesPage() {
       if (appliedQ) params.set('q', appliedQ);
       if (appliedStatus) params.set('status', appliedStatus);
       const qs = params.toString();
-      return apiFetch<{ data: ServiceDto[] }>(
+      return apiFetch<ServiceDto[]>(
         `${API_PATHS.services}${qs ? `?${qs}` : ''}`,
       );
     },
@@ -159,7 +159,7 @@ export default function ServicesPage() {
     );
   }
 
-  const rows = listQuery.data?.data ?? [];
+  const rows = listQuery.data ?? [];
 
   return (
     <div>

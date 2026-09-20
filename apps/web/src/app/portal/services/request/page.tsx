@@ -35,7 +35,7 @@ function RequestServiceForm() {
   const servicesQuery = useQuery({
     queryKey: ['services', { portal: true }],
     enabled: (meQuery.data?.permissions.includes('services:read') ?? false) === true,
-    queryFn: () => apiFetch<{ data: ServiceDto[] }>(API_PATHS.services),
+    queryFn: () => apiFetch<ServiceDto[]>(API_PATHS.services),
   });
 
   const createMutation = useMutation({
@@ -56,7 +56,7 @@ function RequestServiceForm() {
     },
   });
 
-  const services = servicesQuery.data?.data ?? [];
+  const services = servicesQuery.data ?? [];
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
